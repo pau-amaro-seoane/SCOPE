@@ -61,16 +61,16 @@ Usage Examples
 -------------
 
 1. Training the model and evaluating performance:
-   $ python stellar_collision.py --train --datafile summary.txt [--regressor_type random_forest|gradient_boosting]
+   $ python scope.py --train --datafile summary.txt [--regressor_type random_forest|gradient_boosting]
 
 2. Making a prediction with custom parameters:
-   $ python stellar_collision.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
+   $ python scope.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
  
    You can use units of either km/s for the relative velocity (velocity at infinity) or escape
    velocity from the Sun (i.e. in 436.5 km/s)
 
 3. Getting help:
-   $ python stellar_collision.py --help
+   $ python scope.py --help
 
 Input Parameters
 ---------------

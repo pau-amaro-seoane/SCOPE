@@ -89,7 +89,7 @@ pip install -r requirements.txt
 
 ### Training Mode
 ```bash
-python stellar_collision.py --train --datafile <path> [options]
+python scope.py --train --datafile <path> [options]
 ```
 
 **Options**:
@@ -98,7 +98,7 @@ python stellar_collision.py --train --datafile <path> [options]
 
 ### Prediction Mode
 ```bash
-python stellar_collision.py --predict --m1 <mass> --m2 <mass> --b <param> (--vrel_kms <vel> or --vrel_vsun <vel>)
+python scope.py --predict --m1 <mass> --m2 <mass> --b <param> (--vrel_kms <vel> or --vrel_vsun <vel>)
 ```
 
 **Velocity Units**:
