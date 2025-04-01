@@ -23,9 +23,8 @@ Stellar collisions are fundamental astrophysical processes that:
 
 Traditional hydrodynamic simulations (e.g., SPH) are computationally expensive (hours to days per simulation). This ML framework achieves comparable accuracy in milliseconds, enabling:
 
-- Large parameter space surveys
+- Implementation into other codes, like a stellar-dynamics one to treat collisions more realistically
 - Real-time analysis for transient follow-up (this will be addressed in the future, or not)
-- Population synthesis modeling (same)
 
 ### Comparison to traditional SPH
 
