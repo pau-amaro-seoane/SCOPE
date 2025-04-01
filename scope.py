@@ -2,20 +2,8 @@
 # -*- coding: utf-8 -*-
 
 """
-
-*************************************************
-*  _____     ____     ____     _____     _____  *
-* / ____\   / ___)   / __ \   (  __ \   / ___/  *
-*( (___    / /      / /  \ \   ) )_) ) ( (__    *
-* \___ \  ( (      ( ()  () ) (  ___/   ) __)   *
-*     ) ) ( (      ( ()  () )  ) )     ( (      *
-* ___/ /   \ \___   \ \__/ /  ( (       \ \___  *
-*/____/     \____)   \____/   /__\       \____\ *
-*                                               *
-*************************************************
-
-Stellar Collision Outcome Predictor and Estimator
-=================================================
+Stellar collision outcome predictor
+===================================
 
 A machine learning tool for predicting the outcomes of stellar collisions using
 Random Forest classification. The model predicts whether a collision will result
@@ -24,15 +12,15 @@ in one or two remnants based on initial conditions.
 If you use this software for your research and it is published, I ask you to please
 cite the papers:
 
-    1- https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
+    1-
+    2-
+    3-
 
 Author: Pau Amaro Seoane
 Email: amaro@riseup.net
 License: BSD 3-Clause
-Note: While scikit is also BSD-licensed, some other software I am using here 
-      might not be
 
-Copyright (c) 2025, Pau Amaro Seoane, amaro@riseup.net
+Copyright (c) 2025, Pau Amaro Seoane
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
@@ -135,7 +123,7 @@ from matplotlib import rcParams
 VELOCITY_CONVERSION = 436.5  # km/s per unit (solar escape velocity)
 MODEL_FILE = 'stellar_collision_model.pkl'
 
-def configure_style(font_size=11):
+def configure_style(font_size=15):
     """Configure LaTeX style with Times New Roman"""
     plt.style.use('default')
     sns.set_style("white")
@@ -199,7 +187,7 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest'):
     if regressor_type == 'gradient_boosting':
         reg_model = GradientBoostingRegressor(
             n_estimators=500,
-            loss='huber',
+            loss='huber', # ← Uses *fixed* Huber δ=1.0 internally
             max_depth=5,
             random_state=42
         )
@@ -213,13 +201,13 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest'):
 
     # Evaluate classification
     y_pred = clf_model.predict(X_test)
-    print(f"\nClassification Accuracy: {accuracy_score(y_test, y_pred):.4f}")
-    print("\nClassification Report:")
+    print(f"\nClassification accuracy: {accuracy_score(y_test, y_pred):.4f}")
+    print("\nClassification report:")
     print(classification_report(y_test, y_pred))
 
     # Evaluate regression
     mass_pred = reg_model.predict(X_test)
-    print(f"\nMass Loss Prediction R^2: {reg_model.score(X_test, mass_test):.4f}")
+    print(f"\nMass loss prediction R^2: {reg_model.score(X_test, mass_test):.4f}")
     print(f"Using regressor type: {regressor_type}")
 
     # Visualizations
@@ -248,7 +236,10 @@ def plot_feature_importance(model, features, font_size):
     indices = np.argsort(importance)
 
     fig, ax = plt.subplots(figsize=(7, 3.5))
-    colors = plt.cm.viridis(np.linspace(0.2, 0.8, len(indices)))
+    colors = plt.cm.Accent(np.linspace(0.2, 0.8, len(indices)))
+
+    # Set x-axis limit here
+    ax.set_xlim(0, 0.6)  # Extended x-axis limit
 
     bars = ax.barh(
         range(len(indices)),
@@ -318,8 +309,8 @@ def plot_confusion_matrix(y_true, y_pred, font_size):
                     fontsize=font_size-1,
                     weight='bold')
 
-    ax.set_xlabel(r'\textbf{Model Prediction}')
-    ax.set_ylabel(r'\textbf{True Outcome}')
+    ax.set_xlabel(r'\textbf{Model prediction}')
+    ax.set_ylabel(r'\textbf{True outcome}')
 
     plt.tight_layout()
     plt.savefig('confusion_matrix.pdf', bbox_inches='tight')
