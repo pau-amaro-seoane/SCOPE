@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 """
-Stellar Collision Predictor and Estimator - (Extreme) Case Analyzer
-==================================================================
+Stellar Collision Predictor and Estimator - (Extreme or not) Case Analyzer
+==========================================================================
 
 A specialized extension of the SCOPE outcome that identifies and analyzes
 (extreme or not) cases from the *test* (not training) dataset. The tool
