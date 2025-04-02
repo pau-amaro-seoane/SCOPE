@@ -92,7 +92,7 @@ from pathlib import Path
 # STYLE CONFIGURATION
 # ======================
 # Font sizes - control all text elements
-BASE_FONT_SIZE = 20
+BASE_FONT_SIZE = 17
 TITLE_FONT_SIZE = BASE_FONT_SIZE + 2
 LABEL_FONT_SIZE = BASE_FONT_SIZE + 1
 TICK_FONT_SIZE = BASE_FONT_SIZE - 1
@@ -156,38 +156,76 @@ def make_predictions(model, X_test):
     
     return y_pred, y_proba, mass_pred
 
+#def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
+#    """Create mass loss comparison plot with LaTeX formatting"""
+#    fig, ax = plt.subplots(figsize=(6, 5))
+#    
+#    # Scatter plot with proper LaTeX labels
+#    sc = ax.scatter(true_mass_loss, pred_mass_loss, 
+#                   alpha=0.7, edgecolor='k', linewidth=0.3,
+#                   c=true_mass_loss, cmap='Paired')
+#    
+#    # Perfect prediction line
+#    lims = [min(true_mass_loss.min(), pred_mass_loss.min()) * 0.9,
+#            max(true_mass_loss.max(), pred_mass_loss.max()) * 1.1]
+#    ax.plot(lims, lims, 'r--', alpha=0.7, zorder=0, linewidth=1.5)
+#    
+#    # Labels with LaTeX
+#    ax.set_xlabel(r'True mass loss fraction $\Delta M/M_{\rm total}$')
+#    ax.set_ylabel(r'Predicted mass loss fraction $\Delta M/M_{\rm total}$')
+#    ax.set_title(r'Mass loss prediction accuracy')
+#    
+#    # Add colorbar
+#    cbar = plt.colorbar(sc)
+#    cbar.set_label(r'$\Delta M/M_{\rm total}$', rotation=270, labelpad=25)
+#    
+#    # Add metrics with proper formatting
+#    rmse = np.sqrt(mean_squared_error(true_mass_loss, pred_mass_loss))
+#    r2 = r2_score(true_mass_loss, pred_mass_loss)
+#    ax.text(0.05, 0.95, 
+#            r'$\rm{RMSE} = %.4f$' '\n' r'$R^2 = %.4f$' % (rmse, r2),
+#            transform=ax.transAxes, 
+#            va='top', ha='left',
+#            bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'))
+#    
+#    plt.tight_layout()
+#    plt.savefig(f'{output_dir}/mass_loss_comparison.pdf', bbox_inches='tight')
+#    plt.close()
+
 def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
-    """Create mass loss comparison plot with LaTeX formatting"""
+    """Create mass loss comparison plot with perfect prediction line on top"""
     fig, ax = plt.subplots(figsize=(6, 5))
-    
-    # Scatter plot with proper LaTeX labels
-    sc = ax.scatter(true_mass_loss, pred_mass_loss, 
+
+    # Scatter plot (zorder=1 - below the line)
+    sc = ax.scatter(true_mass_loss, pred_mass_loss,
                    alpha=0.7, edgecolor='k', linewidth=0.3,
-                   c=true_mass_loss, cmap='Paired')
-    
-    # Perfect prediction line
+                   c=true_mass_loss, cmap='viridis',
+                   zorder=1)  # Explicit z-order
+
+    # Perfect prediction line (zorder=2 - above the points)
     lims = [min(true_mass_loss.min(), pred_mass_loss.min()) * 0.9,
             max(true_mass_loss.max(), pred_mass_loss.max()) * 1.1]
-    ax.plot(lims, lims, 'r--', alpha=0.7, zorder=0, linewidth=1.5)
-    
-    # Labels with LaTeX
-    ax.set_xlabel(r'True mass loss fraction $\Delta M/M_{\rm total}$')
-    ax.set_ylabel(r'Predicted mass loss fraction $\Delta M/M_{\rm total}$')
+    ax.plot(lims, lims, 'r--', alpha=0.7, linewidth=1.5,
+            zorder=2)  # Higher z-order than scatter
+
+    # Labels and colorbar (kept as before)
+    ax.set_xlabel(r'True mass loss fraction')
+    ax.set_ylabel(r'Predicted mass loss fraction')
     ax.set_title(r'Mass loss prediction accuracy')
-    
-    # Add colorbar
+
     cbar = plt.colorbar(sc)
-    cbar.set_label(r'$\Delta M/M_{\rm total}$', rotation=270, labelpad=15)
-    
-    # Add metrics with proper formatting
+    cbar.set_label(r'$\Delta M/M_{\rm total}$', rotation=270, labelpad=25)
+
+    # Metrics box (zorder=3 - above everything)
     rmse = np.sqrt(mean_squared_error(true_mass_loss, pred_mass_loss))
     r2 = r2_score(true_mass_loss, pred_mass_loss)
-    ax.text(0.05, 0.95, 
+    ax.text(0.05, 0.95,
             r'$\rm{RMSE} = %.4f$' '\n' r'$R^2 = %.4f$' % (rmse, r2),
-            transform=ax.transAxes, 
+            transform=ax.transAxes,
             va='top', ha='left',
-            bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'))
-    
+            bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'),
+            zorder=3)
+
     plt.tight_layout()
     plt.savefig(f'{output_dir}/mass_loss_comparison.pdf', bbox_inches='tight')
     plt.close()
@@ -200,7 +238,7 @@ def plot_confusion_matrix(y_true, y_pred, output_dir='plots'):
     fig, ax = plt.subplots(figsize=(5, 4.5))
     
     # Create heatmap with proper styling
-    sns.heatmap(cm, annot=True, fmt='d', cmap='Paired',
+    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
                 xticklabels=labels, yticklabels=labels,
                 cbar=False, ax=ax,
                 annot_kws={'size': BASE_FONT_SIZE})
