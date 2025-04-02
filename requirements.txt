@@ -1,0 +1,19 @@
+# Core requirements
+numpy>=1.21.0,<2.0.0
+pandas>=1.3.0,<2.0.0
+scikit-learn>=1.0.0,<2.0.0
+
+# Visualization
+matplotlib>=3.5.0,<4.0.0
+seaborn>=0.11.0,<0.13.0
+
+# Note: argparse is part of Python's standard library (no installation needed)
+# Included implicitly with Python >= 2.7 or >= 3.2
+
+# LaTeX support
+#texlive-core        # System package (install via apt)
+#dvipng>=1.17,<2.0.0
+
+# Optional development tools
+#pytest>=7.0.0,<8.0.0
+#ipython>=8.0.0,<9.0.0
