@@ -30,7 +30,7 @@ Key Features:
 - Thread-safe non-interactive backend (Agg)
 
 Usage:
-  $ python evaluate_model.py --data summary.txt --model model.pkl --output results/
+  $ python evaluate_model.py --data summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
 
 Required Inputs:
   --data    : Path to test data file (space-separated format)
