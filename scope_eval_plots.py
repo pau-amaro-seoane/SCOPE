@@ -163,7 +163,7 @@ def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
     # Scatter plot with proper LaTeX labels
     sc = ax.scatter(true_mass_loss, pred_mass_loss, 
                    alpha=0.7, edgecolor='k', linewidth=0.3,
-                   c=true_mass_loss, cmap='viridis')
+                   c=true_mass_loss, cmap='Paired')
     
     # Perfect prediction line
     lims = [min(true_mass_loss.min(), pred_mass_loss.min()) * 0.9,
@@ -200,7 +200,7 @@ def plot_confusion_matrix(y_true, y_pred, output_dir='plots'):
     fig, ax = plt.subplots(figsize=(5, 4.5))
     
     # Create heatmap with proper styling
-    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',
+    sns.heatmap(cm, annot=True, fmt='d', cmap='Paired',
                 xticklabels=labels, yticklabels=labels,
                 cbar=False, ax=ax,
                 annot_kws={'size': BASE_FONT_SIZE})
