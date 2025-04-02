@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 """
-Stellar collision outcome predictor
-===================================
+SCOPE: Stellar Collision Outcome Predictor and Estimator
+=========================================================
 
 A machine learning tool for predicting the outcomes of stellar collisions using
 Random Forest classification. The model predicts whether a collision will result
