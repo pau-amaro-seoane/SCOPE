@@ -18,11 +18,14 @@ The toolkit consists of three specialized components:
 ## Installation
 
 ```zsh/bash
-$ git clone https://github.com/yourusername/scope.git
+$ git clone https://github.com/pau-amaro-seoane/SCOPE.git
 $ cd scope
+$ python -m venv .venv  # Creates hidden .venv folder
+$ source .venv/bin/activate # You will have to activate it every time
 $ pip install -r requirements.txt
+$ python scope_core.py --train --datafile ./SPH_results/summary.txt # For instance
+$ deactivate # When done working with scope
 ```
-
 Requirements:
 - Python 3.6+
 - numpy, pandas, scikit-learn
