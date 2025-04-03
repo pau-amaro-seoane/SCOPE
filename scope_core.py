@@ -34,6 +34,17 @@ LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
 OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
+Installation
+-------------
+
+$ git clone https://github.com/pau-amaro-seoane/SCOPE.git           # Clone
+$ cd scope                                                          # Enter the repo
+$ python -m venv .venv                                              # Creates hidden .venv folder
+$ source .venv/bin/activate                                         # You will have to activate it every time
+$ pip install -r requirements.txt                                   # Installs requirements locally
+$ python scope_core.py --train --datafile ./SPH_results/summary.txt # For instance
+$ deactivate                                                        # When done working with scope
+
 Usage examples
 -------------
 
