@@ -143,8 +143,8 @@ archivePrefix = {arXiv},
 2.
 3.
 
-Author: Pau Amaro Seoane
-Email: amaro@riseup.net
+Author: Pau Amaro Seoane, amaro@riseup.net
+
 License: ISC license
 
 Copyright (c) 2025, Pau Amaro Seoane
