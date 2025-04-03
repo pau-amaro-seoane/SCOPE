@@ -11,6 +11,15 @@ compares model predictions against actual simulation results for physically
 extreme scenarios, providing insights into model behavior at parameter space
 boundaries.
 
+The idea is to check how well scope (core) is doing on extreme, outlayer
+cases (flag "--extreme", and you choose the parameter you want to analyse). 
+This is the main point but you can use it on regular cases. 
+
+With the flag "-n" you can choose the number of cases you want to check.
+In combination with the "--extreme" flag, it will look for the "n" extreme
+cases of whatever parameter (relative velocity, impact parameter or mass)
+you have chosen.
+
 Key features:
 ------------
 1. Extreme case identification:
@@ -32,20 +41,20 @@ Usage examples:
 --------------
 
 1. Standard random sampling (not extreme cases, default):
-   $ python test_predictions.py
+   $ python scope_test_pred.py
 
 2. Analyze highest velocity cases:
-   $ python test_predictions.py --extreme v -n 5
+   $ python scope_test_pred.py --extreme v -n 5
 
 3. Study large impact parameter collisions:
-   $ python test_predictions.py --extreme b
+   $ python scope_test_pred.py --extreme b
 
 4. Examine massive primary stars:
-   $ python test_predictions.py --extreme mass -n 3
+   $ python scope_test_pred.py --extreme mass -n 3
 
 Data requirements:
 -----------------
-- Requires the original 'summary.txt' data file
+- Requires the original './SPH_results/summary.txt' data file
 - Depends on pre-trained 'stellar_collision_model.pkl'
 - Maintains same test/train split as original model (random_state=42)
 
@@ -68,11 +77,25 @@ Dependencies:
 ------------
 - Python 3.6+
 - numpy, pandas, scikit-learn
-- SCOPE's original model dependencies
+- SCOPE's (core) original model dependencies
 
 Author: Pau Amaro Seoane
-Contact: amaro@riseup.net
-License: BSD 3-Clause 
+Email: amaro@riseup.net
+License: ISC license
+
+Copyright (c) 2025, Pau Amaro Seoane
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 """
 
 import numpy as np
@@ -159,7 +182,7 @@ def main():
     with open('stellar_collision_model.pkl', 'rb') as f:
         model_dict = pickle.load(f)
     
-    data = load_data('summary.txt')
+    data = load_data('./SPH_results/summary.txt')
     X = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']]
     y = data['Nstar'].apply(lambda x: 0 if x < 2 else 1)
     X_mass = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam', 'dM']]

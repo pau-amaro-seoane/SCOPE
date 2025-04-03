@@ -49,7 +49,7 @@ Usage Examples
 -------------
 
 1. Training the model and evaluating performance:
-   $ python scope.py --train --datafile summary.txt [--regressor_type random_forest|gradient_boosting]
+   $ python scope.py --train --datafile ./SPH_results/summary.txt [--regressor_type random_forest|gradient_boosting]
 
 2. Making a prediction with custom parameters:
    $ python scope.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
@@ -65,7 +65,7 @@ Input Parameters
 - m1, m2: Masses of the colliding stars in solar masses (M☉)
 - vrel: Relative velocity at infinity (km/s or solar escape velocity units)
 - b: Impact parameter (dimensionless, 0 = head-on collision)
-- datafile: Path to training data file (default: summary.txt)
+- datafile: Path to training data file (default: ./SPH_results/summary.txt)
 - regressor_type: Type of regressor to use for mass prediction (random_forest or gradient_boosting)
 
 Output
@@ -363,7 +363,7 @@ def main():
     mode.add_argument('--predict', action='store_true', help='Make prediction using saved model')
 
     # Data file
-    parser.add_argument('--datafile', default='summary.txt', help='Input data file (for training)')
+    parser.add_argument('--datafile', default='./SPH_results/summary.txt', help='Input data file (for training)')
 
     # Prediction parameters
     parser.add_argument('--m1', type=float, help='Primary mass (M☉)')

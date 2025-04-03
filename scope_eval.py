@@ -2,40 +2,44 @@
 # -*- coding: utf-8 -*-
 
 """
-Stellar Collision Outcome Evaluation Toolkit (SCOPE-EVAL)
-========================================================
+Stellar Collision Outcome Predictor and Estimator - Evaluation Toolkit (SCOPE-EVAL)
+===================================================================================
 
-A comprehensive evaluation system for machine learning models predicting stellar
-collision outcomes. This tool generates publication-ready diagnostic plots and
-metrics to assess model performance on:
+A comprehensive evaluation system for machine learning models predicting
+stellar collision outcomes. This tool generates diagnostic plots and metrics to
+assess model performance on:
 
-1. Remnant Count Classification (1 vs 2 remnants)
+1. Remnant count classification (1 vs 2 remnants)
    - Confusion matrices
    - Classification metrics
    
-2. Mass Loss Regression
-   - Predicted vs true mass loss
+2. Mass loss regression
+   - Predicted against true mass loss
    - RMSE and R² scores
    
-3. Feature Importance Analysis
+3. Feature importance analysis
    - Relative importance of physical parameters
    - LaTeX-formatted mathematical notation
 
-Key Features:
-- LaTeX-quality typography with Times New Roman
-- Configurable font sizing hierarchy
-- Seaborn "white" style with subtle grid
-- Vector PDF output for publications
-- Automatic directory creation for results
-- Thread-safe non-interactive backend (Agg)
+If you use this software for your research, I ask you to please cite the
+papers:
+
+    1-
+    2-
+    3-
+
+Key features:
+- Configurable font sizing for the plots.
+- Seaborn "white" style with subtle grid.
+- Automatic directory creation for results.
 
 Usage:
-  $ python evaluate_model.py --data summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
+  $ python scope_eval_plots.py --data ./SPH_results/summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
 
 Required Inputs:
   --data    : Path to test data file (space-separated format)
-  --model   : Path to trained model pickle file
-  --output  : Directory to save plots (default: plots/)
+  --model   : Path to trained model pickle file (*.pkl)
+  --output  : Directory to save plots
 
 Outputs:
   - mass_loss_comparison.pdf
@@ -44,35 +48,21 @@ Outputs:
 
 Author: Pau Amaro Seoane
 Email: amaro@riseup.net
+License: ISC license
 
 Copyright (c) 2025, Pau Amaro Seoane
-All rights reserved.
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
 
-1. Redistributions of source code must retain the above copyright notice,
-   this list of conditions and the following disclaimer.
-   
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-   
-3. Neither the name of the copyright holder nor the names of its contributors
-   may be used to endorse or promote products derived from this software
-   without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
-LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-POSSIBILITY OF SUCH DAMAGE.
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
 """
 
 import numpy as np
@@ -205,7 +195,7 @@ def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
     # Perfect prediction line (zorder=2 - above the points)
     lims = [min(true_mass_loss.min(), pred_mass_loss.min()) * 0.9,
             max(true_mass_loss.max(), pred_mass_loss.max()) * 1.1]
-    ax.plot(lims, lims, 'r--', alpha=0.7, linewidth=1.5,
+    ax.plot(lims, lims, 'r--', alpha=1.0, linewidth=2.0,
             zorder=2)  # Higher z-order than scatter
 
     # Labels and colorbar (kept as before)
