@@ -72,7 +72,8 @@ import matplotlib
 matplotlib.use('Agg')  # Must be before other matplotlib imports
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.metrics import mean_squared_error, r2_score, confusion_matrix
+from sklearn.metrics import mean_squared_error, r2_score, confusion_matrix, roc_curve, auc
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
 import pickle
 import argparse
 from matplotlib import rcParams
@@ -135,52 +136,66 @@ def load_data_and_model(data_path, model_path):
         print(f"Error loading data or model: {e}")
         raise
 
+def apply_feature_engineering(X, feature_type='none'):
+    """Apply feature engineering based on the specified type"""
+    if feature_type is None:
+        return X
+    
+    elif feature_type == 'polynomial':
+        # Apply polynomial features
+        poly = PolynomialFeatures(degree=2, include_bias=False)
+        X_poly = poly.fit_transform(X)
+        # Create feature names for polynomial terms
+        feature_names = poly.get_feature_names_out(X.columns)
+        return pd.DataFrame(X_poly, columns=feature_names)
+    
+    elif feature_type == 'physics':
+        # Create physics-based features
+        X_physics = X.copy()
+        
+        # Add total mass
+        X_physics['total_mass'] = X['Mini1'] + X['Mini2']
+        
+        # Add mass ratio
+        X_physics['mass_ratio'] = X.apply(lambda row: min(row['Mini1'], row['Mini2']) / max(row['Mini1'], row['Mini2']), axis=1)
+        
+        # Add kinetic energy proxy (m1*m2*v^2)
+        X_physics['kinetic_energy'] = X['Mini1'] * X['Mini2'] * X['Vrel_inf']**2
+        
+        # Add angular momentum proxy (b*m1*m2*v)
+        X_physics['angular_momentum'] = X['ImpParam'] * X['Mini1'] * X['Mini2'] * X['Vrel_inf']
+        
+        # Add gravitational binding energy proxy (m1*m2/(m1+m2))
+        X_physics['binding_energy'] = (X['Mini1'] * X['Mini2']) / X_physics['total_mass']
+        
+        return X_physics
+    
+    elif feature_type == 'combined':
+        # First apply physics-based features
+        X_physics = apply_feature_engineering(X, 'physics')
+        # Then apply polynomial features to the physics-based features
+        return apply_feature_engineering(X_physics, 'polynomial')
+    
+    else:
+        raise ValueError(f"Unknown feature engineering type: {feature_type}")
+
 def make_predictions(model, X_test):
     """Generate predictions from the model"""
+    # Apply the same feature engineering as used in training
+    feature_type = model.get('feature_engineering', 'none')
+    X_test_engineered = apply_feature_engineering(X_test, feature_type)
+    
+    # Scale input data using the scaler from the model
+    X_test_scaled = model['scaler'].transform(X_test_engineered)
+    
     # Classification predictions
-    y_pred = model['classifier'].predict(X_test)
-    y_proba = model['classifier'].predict_proba(X_test)
+    y_pred = model['classifier'].predict(X_test_scaled)
+    y_proba = model['classifier'].predict_proba(X_test_scaled)
     
     # Regression predictions
-    mass_pred = model['regressor'].predict(X_test)
+    mass_pred = model['regressor'].predict(X_test_scaled)
     
-    return y_pred, y_proba, mass_pred
-
-#def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
-#    """Create mass loss comparison plot with LaTeX formatting"""
-#    fig, ax = plt.subplots(figsize=(6, 5))
-#    
-#    # Scatter plot with proper LaTeX labels
-#    sc = ax.scatter(true_mass_loss, pred_mass_loss, 
-#                   alpha=0.7, edgecolor='k', linewidth=0.3,
-#                   c=true_mass_loss, cmap='Paired')
-#    
-#    # Perfect prediction line
-#    lims = [min(true_mass_loss.min(), pred_mass_loss.min()) * 0.9,
-#            max(true_mass_loss.max(), pred_mass_loss.max()) * 1.1]
-#    ax.plot(lims, lims, 'r--', alpha=0.7, zorder=0, linewidth=1.5)
-#    
-#    # Labels with LaTeX
-#    ax.set_xlabel(r'True mass loss fraction $\Delta M/M_{\rm total}$')
-#    ax.set_ylabel(r'Predicted mass loss fraction $\Delta M/M_{\rm total}$')
-#    ax.set_title(r'Mass loss prediction accuracy')
-#    
-#    # Add colorbar
-#    cbar = plt.colorbar(sc)
-#    cbar.set_label(r'$\Delta M/M_{\rm total}$', rotation=270, labelpad=25)
-#    
-#    # Add metrics with proper formatting
-#    rmse = np.sqrt(mean_squared_error(true_mass_loss, pred_mass_loss))
-#    r2 = r2_score(true_mass_loss, pred_mass_loss)
-#    ax.text(0.05, 0.95, 
-#            r'$\rm{RMSE} = %.4f$' '\n' r'$R^2 = %.4f$' % (rmse, r2),
-#            transform=ax.transAxes, 
-#            va='top', ha='left',
-#            bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'))
-#    
-#    plt.tight_layout()
-#    plt.savefig(f'{output_dir}/mass_loss_comparison.pdf', bbox_inches='tight')
-#    plt.close()
+    return y_pred, y_proba, mass_pred, X_test_engineered.columns.tolist()
 
 def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
     """Create mass loss comparison plot with perfect prediction line on top"""
@@ -257,30 +272,254 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
         'Mini1': r'$m_1\,(M_\odot)$',
         'Mini2': r'$m_2\,(M_\odot)$',
         'Vrel_inf': r'$v_\infty/v_{\rm esc}$',
-        'ImpParam': r'$b$'
+        'ImpParam': r'$b$',
+        'q': r'$q = m_1/m_2$',
+        'Mtot': r'$M_{\rm tot}$',
+        'E_spec': r'$E_{\rm spec}$',
+        'L_proxy': r'$L_{\rm proxy}$',
+        'total_mass': r'$M_{\rm tot}$',
+        'mass_ratio': r'$q$',
+        'kinetic_energy': r'$E_{\rm kin}$',
+        'angular_momentum': r'$L$',
+        'binding_energy': r'$E_{\rm bind}$'
     }
     
-    labels = [latex_labels.get(f, f) for f in feature_names[indices]]
+    # Original features to highlight
+    original_features = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
     
-    fig, ax = plt.subplots(figsize=(6, 3))
+    # Convert feature_names to list if it's not already
+    if not isinstance(feature_names, list):
+        feature_names = list(feature_names)
     
-    # Horizontal bar plot
-    bars = ax.barh(range(len(indices)), importance[indices],
-                  color='steelblue', edgecolor='black', linewidth=0.7)
+    # Create labels for all features, including polynomial terms
+    formatted_labels = []
+    is_original = []  # Track which features are original
+    
+    for i in indices:
+        if i < len(feature_names):
+            feature = feature_names[i]
+            # Check if this is an original feature
+            original = feature in original_features
+            is_original.append(original)
+            
+            if feature in latex_labels:
+                formatted_labels.append(latex_labels[feature])
+            elif ' ' in feature:  # This is likely a polynomial term
+                parts = feature.split(' ')
+                if len(parts) == 2:  # Format: "x0 x x1"
+                    try:
+                        label1 = latex_labels.get(parts[0], parts[0])
+                        label2 = latex_labels.get(parts[1], parts[1])
+                        formatted_labels.append(f"{label1}·{label2}")
+                    except ValueError:
+                        formatted_labels.append(feature)
+                else:
+                    formatted_labels.append(feature)
+            else:
+                formatted_labels.append(feature)
+        else:
+            formatted_labels.append(f"Feature {i}")
+            is_original.append(False)
+    
+    # Limit to top 15 features if there are too many
+    if len(indices) > 15:
+        indices = indices[:15]
+        formatted_labels = formatted_labels[:15]
+        is_original = is_original[:15]
+    
+    fig, ax = plt.subplots(figsize=(10, max(4, len(indices) * 0.4)))
+    
+    # Check if we only have original features
+    only_original_features = all(is_original)
+    
+    # Horizontal bar plot with different colors for original vs engineered features
+    bars = []
+    for i, (idx, original) in enumerate(zip(range(len(indices)), is_original)):
+        # If only original features, use steelblue for all
+        color = 'steelblue' if only_original_features else ('darkred' if original else 'steelblue')
+        bar = ax.barh(idx, importance[indices[idx]], color=color, 
+                     edgecolor='black', linewidth=0.7)
+        bars.append(bar)
     
     # Annotate values
     for i, (v, bar) in enumerate(zip(importance[indices], bars)):
-        ax.text(bar.get_width() + 0.01, bar.get_y() + bar.get_height()/2,
+        ax.text(bar[0].get_width() + 0.01, bar[0].get_y() + bar[0].get_height()/2,
                 f'{v:.3f}', va='center', ha='left')
     
     # Labels and ticks
     ax.set_yticks(range(len(indices)))
-    ax.set_yticklabels(labels)
+    ax.set_yticklabels(formatted_labels)
     ax.set_xlabel(r'\textbf{Relative importance}')
     ax.set_xlim(0, importance.max() * 1.2)
     
+    # Add legend only if we have both original and engineered features
+    if not only_original_features:
+        from matplotlib.patches import Patch
+        legend_elements = [
+            Patch(facecolor='darkred', edgecolor='black', label='Original features'),
+            Patch(facecolor='steelblue', edgecolor='black', label='Engineered features')
+        ]
+        ax.legend(handles=legend_elements, loc='lower right')
+       
     plt.tight_layout()
     plt.savefig(f'{output_dir}/feature_importance.pdf', bbox_inches='tight')
+    plt.close()
+
+def plot_roc_curve(y_true, y_proba, output_dir='plots'):
+    """Create ROC curve plot with threshold markers"""
+    fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
+    roc_auc = auc(fpr, tpr)
+    
+    fig, ax = plt.subplots(figsize=(6, 5))
+    
+    # Find threshold = 0.5 point
+    threshold_05_idx = np.argmin(np.abs(thresholds - 0.5))
+    
+    # Find optimal threshold (closest to perfect model at (0,1))
+    distances = np.sqrt((0 - fpr)**2 + (1 - tpr)**2)
+    optimal_idx = np.argmin(distances)
+    optimal_threshold = thresholds[optimal_idx]
+    
+    # Find threshold with maximum TPR+FPR (Youden's J statistic)
+    youden_idx = np.argmax(tpr - fpr)
+    youden_threshold = thresholds[youden_idx]
+    
+    # Plot ROC curve
+    ax.plot(fpr, tpr, color='steelblue', linewidth=2.5, 
+            label=f'ROC curve (AUC = {roc_auc:.3f})')
+    
+    # Plot diagonal reference line
+    ax.plot([0, 1], [0, 1], 'k--', linewidth=1.2, alpha=0.7,
+            label='Random classifier')
+    
+    # Plot threshold points with improved markers
+    ax.scatter(fpr[threshold_05_idx], tpr[threshold_05_idx], s=100, 
+              color='crimson', edgecolor='black', linewidth=0.8, zorder=5,
+              label=f'Threshold = 0.5 ({fpr[threshold_05_idx]:.2f}, {tpr[threshold_05_idx]:.2f})')
+    
+    ax.scatter(fpr[optimal_idx], tpr[optimal_idx], s=100, 
+              color='forestgreen', edgecolor='black', linewidth=0.8, zorder=5,
+              label=f'Optimal threshold = {optimal_threshold:.2f} (FPR = {fpr[optimal_idx]:.2f}, TPR = {tpr[optimal_idx]:.2f})')
+    
+    ax.scatter(fpr[youden_idx], tpr[youden_idx], s=100, 
+              color='darkorange', edgecolor='black', linewidth=0.8, zorder=5,
+              label=f'Max TPR-FPR threshold = {youden_threshold:.2f} (FPR = {fpr[youden_idx]:.2f}, TPR = {tpr[youden_idx]:.2f})')
+    
+    # Style improvements
+    ax.set_xlabel('False Positive Rate')
+    ax.set_ylabel('True Positive Rate')
+    ax.set_title('Receiver Operating Characteristic (ROC)')
+    ax.set_xlim(-0.02, 1.02)
+    ax.set_ylim(-0.02, 1.02)
+    ax.legend(loc='lower right', frameon=True, framealpha=0.9)
+    
+    # Add grid for better readability
+    ax.grid(True, linestyle='--', alpha=0.3)
+    
+    plt.tight_layout()
+    plt.savefig(f'{output_dir}/roc_curve.pdf', bbox_inches='tight')
+    plt.close()
+
+    plot_optimal_confusion_matrix(y_true, y_proba, output_dir)
+
+def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
+    """Create confusion matrices using the optimal and Youden thresholds"""
+    # Find optimal threshold
+    fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
+    distances = np.sqrt((0 - fpr)**2 + (1 - tpr)**2)
+    optimal_idx = np.argmin(distances)
+    optimal_threshold = thresholds[optimal_idx]
+    
+    # Find Youden's J statistic threshold (maximum TPR-FPR)
+    youden_idx = np.argmax(tpr - fpr)
+    youden_threshold = thresholds[youden_idx]
+    
+    # Generate predictions using optimal threshold
+    y_pred_optimal = (y_proba[:, 1] >= optimal_threshold).astype(int)
+    
+    # Generate predictions using Youden threshold
+    y_pred_youden = (y_proba[:, 1] >= youden_threshold).astype(int)
+    
+    # Compute confusion matrices
+    cm_optimal = confusion_matrix(y_true, y_pred_optimal)
+    cm_youden = confusion_matrix(y_true, y_pred_youden)
+    
+    # Create color map
+    cmap = sns.color_palette("Blues", as_cmap=True)
+    
+    # Plot optimal threshold confusion matrix
+    fig1, ax1 = plt.subplots(figsize=(6, 5))
+    sns.heatmap(cm_optimal, annot=True, fmt='d', cmap=cmap, 
+                square=True, cbar=False, ax=ax1,
+                annot_kws={"size": TITLE_FONT_SIZE})
+    
+    ax1.set_title(f'Confusion Matrix (Optimal Threshold = {optimal_threshold:.3f})')
+    ax1.set_xlabel('Predicted outcome')
+    ax1.set_ylabel('True outcome')
+    ax1.xaxis.tick_top()
+    ax1.xaxis.set_label_position('top')
+    ax1.tick_params(axis='both', which='both', length=0)
+    ax1.set_xticklabels(['Single remnant', 'Two remnants'])
+    ax1.set_yticklabels(['Single remnant', 'Two remnants'])
+    
+    plt.tight_layout()
+    plt.savefig(f'{output_dir}/optimal_confusion_matrix.pdf', bbox_inches='tight')
+    plt.close()
+    
+    # Plot Youden threshold confusion matrix
+    fig2, ax2 = plt.subplots(figsize=(6, 5))
+    sns.heatmap(cm_youden, annot=True, fmt='d', cmap=cmap, 
+                square=True, cbar=False, ax=ax2,
+                annot_kws={"size": TITLE_FONT_SIZE})
+    
+    ax2.set_title(f'Confusion Matrix (Youden Threshold = {youden_threshold:.3f})')
+    ax2.set_xlabel('Predicted outcome')
+    ax2.set_ylabel('True outcome')
+    ax2.xaxis.tick_top()
+    ax2.xaxis.set_label_position('top')
+    ax2.tick_params(axis='both', which='both', length=0)
+    ax2.set_xticklabels(['Single remnant', 'Two remnants'])
+    ax2.set_yticklabels(['Single remnant', 'Two remnants'])
+    
+    plt.tight_layout()
+    plt.savefig(f'{output_dir}/youden_confusion_matrix.pdf', bbox_inches='tight')
+    plt.close()
+
+def plot_residuals(true_values, pred_values, output_dir='plots'):
+    """Plot residuals against true values to check for systematic errors"""
+    residuals = pred_values - true_values
+    
+    # Calculate Mean Absolute Error
+    mae = np.mean(np.abs(residuals))
+    
+    fig, ax = plt.subplots(figsize=(6, 5))
+    
+    # Scatter plot with color mapping like in plot_mass_loss
+    sc = ax.scatter(true_values, residuals, 
+                   alpha=0.7, edgecolor='k', linewidth=0.3,
+                   c=true_values, cmap='viridis',
+                   zorder=1)
+    
+    # Zero line (perfect prediction reference)
+    ax.axhline(y=0, color='r', linestyle='--', alpha=1.0, linewidth=2.0, zorder=2)
+    
+    # Add MAE text to the plot with higher z-order
+    ax.text(0.05, 0.95, f'MAE = {mae:.4f}', transform=ax.transAxes,
+            va='top', ha='left',
+            bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'),
+            zorder=3)
+    
+    # Labels and colorbar
+    ax.set_xlabel('True mass loss fraction')
+    ax.set_ylabel('Residuals (predicted - true)')
+    ax.set_title('Residual Analysis')
+    
+    # Add colorbar like in plot_mass_loss
+    cbar = plt.colorbar(sc)
+    cbar.set_label(r'$\Delta M/M_{\rm total}$', rotation=270, labelpad=25)
+    
+    plt.tight_layout()
+    plt.savefig(f'{output_dir}/residuals_plot.pdf', bbox_inches='tight')
     plt.close()
 
 def main():
@@ -301,14 +540,24 @@ def main():
     y_true = data['Nstar'].apply(lambda x: 0 if x < 2 else 1)
     true_mass_loss = data['dM']
     
-    # Make predictions
-    y_pred, y_proba, pred_mass_loss = make_predictions(model, X_test)
+    # Make predictions with feature engineering
+    y_pred, y_proba, pred_mass_loss, feature_names = make_predictions(model, X_test)
     
     # Generate plots
     plot_mass_loss(true_mass_loss, pred_mass_loss, args.output)
     plot_confusion_matrix(y_true, y_pred, args.output)
-    plot_feature_importance(model['classifier'], X_test.columns.values, args.output)
     
+    # Use the feature names from the engineered features
+    if 'classifier' in model:
+        plot_feature_importance(model['classifier'], feature_names, args.output)
+    
+    plot_roc_curve(y_true, y_proba, args.output)
+    plot_residuals(true_mass_loss, pred_mass_loss, args.output)
+    
+    # Print information about the feature engineering used
+    feature_type = model.get('feature_engineering', 'none')
+    print(f"Model uses feature engineering type: {feature_type}")
+    print(f"Number of features after engineering: {len(feature_names)}")
     print(f"Plots saved to {args.output} directory")
 
 if __name__ == '__main__':

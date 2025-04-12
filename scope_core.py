@@ -108,17 +108,23 @@ Dependencies
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingRegressor
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import train_test_split, GridSearchCV
 from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+from sklearn.pipeline import Pipeline
 import argparse
 import sys
 import warnings
 import pickle
 from pathlib import Path
+import json
+import os
+from tqdm import tqdm
 
 # Constants
 VELOCITY_CONVERSION = 436.5  # km/s per unit (solar escape velocity)
 MODEL_FILE = 'stellar_collision_model.pkl'
+HYPERPARAMS_FILE = 'best_hyperparameters.json'
 
 def load_data(filename):
     """Load stellar collision data"""
@@ -140,24 +146,219 @@ def load_data(filename):
         print(f"Error loading data: {e}", file=sys.stderr)
         sys.exit(1)
 
-def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest'):
-    """Train models and evaluate performance"""
+def fine_tune_hyperparameters(X, y, X_mass):
+    """Perform grid search to find optimal hyperparameters"""
     # Split data consistently
     X_train, X_test, y_train, y_test, mass_train, mass_test = train_test_split(
         X, y, X_mass['dM'], 
         test_size=0.1875, 
         random_state=42
     )
+    
+    # Normalize features
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+    
+    # Define parameter grids with more focused ranges based on previous best results
+    clf_param_grid = {
+        'n_estimators': [150, 194, 195, 196, 200],
+        'max_depth': [None, 5, 10],
+        'min_samples_split': [1, 2, 3],
+        'min_samples_leaf': [1, 2]
+    }
+    
+    reg_param_grid = {
+        'n_estimators': [300, 371, 372, 373, 400],
+        'max_depth': [10, 19, 20, 21, 30],
+        'min_samples_split': [1,2, 3],
+        'min_samples_leaf': [1, 2]
+    }
+    
+    # Grid search for classifier with progress bar
+    print("Fine-tuning Random Forest Classifier...")
+    clf_grid = GridSearchCV(
+        RandomForestClassifier(random_state=42),
+        clf_param_grid,
+        cv=5,
+        n_jobs=-1,
+        scoring='accuracy',
+        verbose=1  # Add verbosity to show progress
+    )
+    
+    with tqdm(total=len(clf_param_grid['n_estimators']) * 
+              len(clf_param_grid['max_depth']) * 
+              len(clf_param_grid['min_samples_split']) * 
+              len(clf_param_grid['min_samples_leaf']), 
+              desc="Classifier Grid Search") as pbar:
+        clf_grid.fit(X_train_scaled, y_train)
+        pbar.update(pbar.total)  # Ensure the progress bar completes
+    
+    # Grid search for regressor with progress bar
+    print("Fine-tuning Random Forest Regressor...")
+    reg_grid = GridSearchCV(
+        RandomForestRegressor(random_state=42),
+        reg_param_grid,
+        cv=5,
+        n_jobs=-1,
+        scoring='r2',
+        verbose=1  # Add verbosity to show progress
+    )
+    
+    with tqdm(total=len(reg_param_grid['n_estimators']) * 
+              len(reg_param_grid['max_depth']) * 
+              len(reg_param_grid['min_samples_split']) * 
+              len(reg_param_grid['min_samples_leaf']), 
+              desc="Regressor Grid Search") as pbar:
+        reg_grid.fit(X_train_scaled, mass_train)
+        pbar.update(pbar.total)  # Ensure the progress bar completes
+    
+    # Print results
+    print("\n" + "="*60)
+    print("HYPERPARAMETER OPTIMIZATION RESULTS")
+    print("="*60)
+    
+    print("\nBest Classifier Parameters:")
+    for param, value in clf_grid.best_params_.items():
+        print(f"{param}: {value}")
+    print(f"Best Classifier Score: {clf_grid.best_score_:.4f}")
+    
+    print("\nBest Regressor Parameters:")
+    for param, value in reg_grid.best_params_.items():
+        print(f"{param}: {value}")
+    print(f"Best Regressor Score: {reg_grid.best_score_:.4f}")
+    
+    print("="*60)
+    
+    # Save best hyperparameters to file
+    best_params = {
+        'classifier_params': clf_grid.best_params_,
+        'regressor_params': reg_grid.best_params_
+    }
+    
+    with open(HYPERPARAMS_FILE, 'w') as f:
+        json.dump(best_params, f, indent=4)
+    
+    print(f"\nBest hyperparameters saved to {HYPERPARAMS_FILE}")
+    
+    return best_params
+
+def apply_feature_engineering(X, feature_engineering_type):
+    """Apply feature engineering to the input features"""
+    if feature_engineering_type == 'polynomial':
+        # Create polynomial features (degree 2)
+        poly = PolynomialFeatures(degree=2, include_bias=False)
+        X_transformed = poly.fit_transform(X)
+        
+        # Get feature names for better interpretability
+        feature_names = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
+        poly_features = poly.get_feature_names_out(feature_names)
+        
+        print(f"Applied polynomial feature engineering (degree 2)")
+        print(f"Original features: {len(feature_names)}")
+        print(f"Transformed features: {len(poly_features)}")
+        print(f"New feature names: {poly_features}")
+        
+        return X_transformed, poly_features
+    
+    elif feature_engineering_type == 'physics':
+        # Create physics-based features
+        X_df = pd.DataFrame(X, columns=['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam'])
+        
+        # Add total mass
+        X_df['total_mass'] = X_df['Mini1'] + X_df['Mini2']
+        
+        # Add mass ratio
+        X_df['mass_ratio'] = X_df.apply(lambda row: min(row['Mini1'], row['Mini2']) / max(row['Mini1'], row['Mini2']), axis=1)
+        
+        # Add kinetic energy proxy (m1*m2*v^2)
+        X_df['kinetic_energy'] = X_df['Mini1'] * X_df['Mini2'] * X_df['Vrel_inf']**2
+        
+        # Add angular momentum proxy (b*m1*m2*v)
+        X_df['angular_momentum'] = X_df['ImpParam'] * X_df['Mini1'] * X_df['Mini2'] * X_df['Vrel_inf']
+        
+        # Add gravitational binding energy proxy (m1*m2/(m1+m2))
+        X_df['binding_energy'] = (X_df['Mini1'] * X_df['Mini2']) / X_df['total_mass']
+        
+        print(f"Applied physics-based feature engineering")
+        print(f"Original features: 4")
+        print(f"Transformed features: {X_df.shape[1]}")
+        print(f"New feature names: {X_df.columns.tolist()}")
+        
+        return X_df.values, X_df.columns.tolist()
+    
+    elif feature_engineering_type == 'combined':
+        # First apply physics-based features
+        X_physics, physics_features = apply_feature_engineering(X, 'physics')
+        
+        # Apply polynomial features (degree 2)
+        poly = PolynomialFeatures(degree=2, include_bias=False)
+        X_transformed = poly.fit_transform(X_physics)
+        
+        poly_features = poly.get_feature_names_out(physics_features)
+        
+        print(f"Applied combined feature engineering (physics + polynomial)")
+        print(f"Original features: 4")
+        print(f"Physics features: {X_physics.shape[1]}")
+        print(f"Transformed features: {len(poly_features)}")
+        
+        return X_transformed, poly_features
+    
+    else:
+        # No feature engineering, return original features
+        return X, ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
+
+def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest', clf_params=None, reg_params=None, feature_engineering=None):
+    """Train models and evaluate performance"""
+    # Apply feature engineering if specified
+    if feature_engineering:
+        X_transformed, feature_names = apply_feature_engineering(X, feature_engineering)
+    else:
+        X_transformed = X
+        feature_names = ['Primary mass (m1)', 'Secondary mass (m2)', 'Relative velocity', 'Impact parameter (b)']
+    
+    # Split data consistently
+    X_train, X_test, y_train, y_test, mass_train, mass_test = train_test_split(
+        X_transformed, y, X_mass['dM'], 
+        test_size=0.1875, 
+        random_state=42
+    )
+    
+    # Normalize features
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+
+    # Try to load best hyperparameters if not provided
+    if clf_params is None or reg_params is None:
+        try:
+            if os.path.exists(HYPERPARAMS_FILE):
+                print(f"Loading best hyperparameters from {HYPERPARAMS_FILE}")
+                with open(HYPERPARAMS_FILE, 'r') as f:
+                    best_params = json.load(f)
+                if clf_params is None:
+                    clf_params = best_params['classifier_params']
+                if reg_params is None:
+                    reg_params = best_params['regressor_params']
+        except Exception as e:
+            print(f"Warning: Could not load hyperparameters: {e}")
 
     # Classification model (always Random Forest)
-    clf_model = RandomForestClassifier(
-        n_estimators=300,
-        criterion='gini',
-        max_features='sqrt',
-        random_state=42,
-        n_jobs=-1
-    )
-    clf_model.fit(X_train, y_train)
+    if clf_params is None:
+        clf_model = RandomForestClassifier(
+            n_estimators=300,
+            criterion='gini',
+            max_features='sqrt',
+            random_state=42,
+            n_jobs=-1
+        )
+    else:
+        # Use optimized parameters
+        clf_params['random_state'] = 42
+        clf_params['n_jobs'] = -1
+        clf_model = RandomForestClassifier(**clf_params)
+    
+    clf_model.fit(X_train_scaled, y_train)
 
     # Regression model (configurable)
     if regressor_type == 'gradient_boosting':
@@ -168,25 +369,84 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest'):
             random_state=42
         )
     else:  # random_forest
-        reg_model = RandomForestRegressor(
-            n_estimators=300,
-            random_state=42,
-            n_jobs=-1
-        )
-    reg_model.fit(X_train, mass_train)
+        if reg_params is None:
+            reg_model = RandomForestRegressor(
+                n_estimators=300,
+                random_state=42,
+                n_jobs=-1
+            )
+        else:
+            # Use optimized parameters
+            reg_params['random_state'] = 42
+            reg_params['n_jobs'] = -1
+            reg_model = RandomForestRegressor(**reg_params)
+    
+    reg_model.fit(X_train_scaled, mass_train)
 
     # Evaluate classification
-    y_pred = clf_model.predict(X_test)
+    y_pred = clf_model.predict(X_test_scaled)
     print(f"\nClassification accuracy: {accuracy_score(y_test, y_pred):.4f}")
     print("\nClassification report:")
     print(classification_report(y_test, y_pred))
 
     # Evaluate regression
-    mass_pred = reg_model.predict(X_test)
-    print(f"\nMass loss prediction R^2: {reg_model.score(X_test, mass_test):.4f}")
+    mass_pred = reg_model.predict(X_test_scaled)
+    print(f"\nMass loss prediction R^2: {reg_model.score(X_test_scaled, mass_test):.4f}")
     print(f"Using regressor type: {regressor_type}")
+    
+    # Calculate and print RMSE for mass loss prediction
+    rmse = np.sqrt(np.mean((mass_pred - mass_test) ** 2))
+    print(f"Mass loss prediction RMSE: {rmse:.4f}")
+    
+    # Print feature importance for classifier
+    print("\n" + "="*60)
+    print("FEATURE IMPORTANCE (CLASSIFIER)")
+    print("="*60)
+    importances = clf_model.feature_importances_
+    indices = np.argsort(importances)[::-1]
+    
+    print("\nRanked features by importance:")
+    for i, idx in enumerate(indices):
+        if i < len(feature_names):
+            print(f"{i+1}. {feature_names[idx]}: {importances[idx]:.4f}")
+        else:
+            print(f"{i+1}. Feature {idx}: {importances[idx]:.4f}")
+    
+    print("\nExplanation of feature importance:")
+    print("- Higher values indicate features that have more influence on the prediction")
+    print("- The model relies most heavily on the features listed first")
+    print("- Feature importance is calculated based on how much each feature reduces")
+    print("  impurity (or uncertainty) when making decisions in the random forest")
+    
+    # Print feature importance for regressor
+    print("\n" + "="*60)
+    print("FEATURE IMPORTANCE (REGRESSOR)")
+    print("="*60)
+    if regressor_type == 'random_forest':
+        reg_importances = reg_model.feature_importances_
+        reg_indices = np.argsort(reg_importances)[::-1]
+        
+        print("\nRanked features by importance for mass loss prediction:")
+        for i, idx in enumerate(reg_indices):
+            if i < len(feature_names):
+                print(f"{i+1}. {feature_names[idx]}: {reg_importances[idx]:.4f}")
+            else:
+                print(f"{i+1}. Feature {idx}: {reg_importances[idx]:.4f}")
+    else:
+        print("\nFeature importance not available for Gradient Boosting Regressor in this implementation")
+    
+    print("="*60)
 
-    return {'classifier': clf_model, 'regressor': reg_model}
+    # Store original feature names and transformation info for prediction
+    model_dict = {
+        'classifier': clf_model, 
+        'regressor': reg_model, 
+        'scaler': scaler,
+        'feature_engineering': feature_engineering,
+        'original_features': ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
+    }
+    
+    return model_dict
 
 def save_model(model_dict):
     """Save trained models to file"""
@@ -198,6 +458,9 @@ def load_model():
     try:
         with open(MODEL_FILE, 'rb') as f:
             return pickle.load(f)
+    except FileNotFoundError:
+        print(f"Error: Model file '{MODEL_FILE}' not found. Please train the model first.", file=sys.stderr)
+        sys.exit(1)
     except Exception as e:
         print(f"Error loading model: {e}", file=sys.stderr)
         sys.exit(1)
@@ -207,11 +470,24 @@ def predict_collision(model_dict, m1, m2, velocity, b, vel_units='kms'):
     # Convert velocity
     vrel = velocity/VELOCITY_CONVERSION if vel_units == 'kms' else velocity
     input_data = np.array([[m1, m2, vrel, b]])
+    
+    # Apply the same feature engineering that was used during training
+    if 'feature_engineering' in model_dict and model_dict['feature_engineering']:
+        input_data_transformed, _ = apply_feature_engineering(input_data, model_dict['feature_engineering'])
+    else:
+        input_data_transformed = input_data
+    
+    # Scale input data using the same scaler used during training
+    input_data_scaled = model_dict['scaler'].transform(input_data_transformed)
 
     # Make predictions
-    remnant_pred = model_dict['classifier'].predict(input_data)[0]
-    proba = model_dict['classifier'].predict_proba(input_data)[0]
-    mass_loss = model_dict['regressor'].predict(input_data)[0]
+    remnant_pred = model_dict['classifier'].predict(input_data_scaled)[0]
+    proba = model_dict['classifier'].predict_proba(input_data_scaled)[0]
+    mass_loss = model_dict['regressor'].predict(input_data_scaled)[0]
+    
+    # Ensure mass loss is within reasonable bounds
+    mass_loss = max(0.0, min(1.0, mass_loss))
+    
     total_mass = m1 + m2
     final_mass = total_mass * (1 - mass_loss)
 
@@ -247,6 +523,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--train', action='store_true', help='Train and save model')
     mode.add_argument('--predict', action='store_true', help='Make prediction using saved model')
+    mode.add_argument('--fine-tune', action='store_true', help='Find optimal hyperparameters')
 
     # Data file
     parser.add_argument('--datafile', default='./SPH_results/summary.txt', help='Input data file (for training)')
@@ -265,6 +542,11 @@ def main():
     parser.add_argument('--regressor_type', choices=['random_forest', 'gradient_boosting'],
                       default='random_forest',
                       help='Type of regressor to use for mass prediction')
+                      
+    # Feature engineering
+    parser.add_argument('--feature_engineering', choices=['polynomial', 'physics', 'combined', 'none'],
+                      default=None,
+                      help='Type of feature engineering to apply to input features')
 
     # Display
     parser.add_argument('--font', type=int, default=11, help='Base font size')
@@ -274,21 +556,70 @@ def main():
     # Configure style
     #configure_style(args.font)
 
-    if args.train:
-        print("Training model...")
+    if args.fine_tune:
+        print("Fine-tuning hyperparameters...")
         data = load_data(args.datafile)
+        
+        # Check for missing or invalid values
+        if data.isnull().any().any():
+            print("Warning: Dataset contains missing values. Cleaning data...")
+            data = data.dropna()
+            
+        # Check for outliers in dM (mass loss should be between 0 and 1)
+        invalid_mass_loss = (data['dM'] < 0) | (data['dM'] > 1)
+        if invalid_mass_loss.any():
+            print(f"Warning: Found {invalid_mass_loss.sum()} records with invalid mass loss values. Filtering...")
+            data = data[~invalid_mass_loss]
+            
         X = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']]
         y = data['Nstar'].apply(lambda x: 0 if x < 2 else 1)
         X_mass = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam', 'dM']]
 
-        model_dict = train_and_evaluate(X, y, X_mass, args.font, args.regressor_type)
+        fine_tune_hyperparameters(X, y, X_mass)
+        
+    elif args.train:
+        print("Training model...")
+        data = load_data(args.datafile)
+        
+        # Check for missing or invalid values
+        if data.isnull().any().any():
+            print("Warning: Dataset contains missing values. Cleaning data...")
+            data = data.dropna()
+            
+        # Check for outliers in dM (mass loss should be between 0 and 1)
+        invalid_mass_loss = (data['dM'] < 0) | (data['dM'] > 1)
+        if invalid_mass_loss.any():
+            print(f"Warning: Found {invalid_mass_loss.sum()} records with invalid mass loss values. Filtering...")
+            data = data[~invalid_mass_loss]
+            
+        X = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']]
+        y = data['Nstar'].apply(lambda x: 0 if x < 2 else 1)
+        X_mass = data[['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam', 'dM']]
+
+        # Use feature engineering if specified
+        feature_engineering = args.feature_engineering
+        if feature_engineering == 'none':
+            feature_engineering = None
+            
+        model_dict = train_and_evaluate(X, y, X_mass, args.font, args.regressor_type, 
+                                        feature_engineering=feature_engineering)
         save_model(model_dict)
         print(f"\nModel saved to {MODEL_FILE}")
     elif args.predict:
         if None in [args.m1, args.m2, args.b] or (args.vrel_kms is None and args.vrel_vsun is None):
             parser.error("Prediction requires --m1, --m2, --b and velocity")
-
+            
+        # Validate input parameters
+        if args.m1 <= 0 or args.m2 <= 0:
+            parser.error("Masses must be positive")
+            
+        if args.b < 0:
+            parser.error("Impact parameter must be non-negative")
+            
         velocity = args.vrel_kms if args.vrel_kms is not None else args.vrel_vsun
+        if velocity <= 0:
+            parser.error("Velocity must be positive")
+            
         units = 'kms' if args.vrel_kms is not None else 'vsun'
 
         print("Making prediction...")
