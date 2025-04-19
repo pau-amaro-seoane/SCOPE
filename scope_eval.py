@@ -130,6 +130,31 @@ rcParams.update({
     'grid.alpha': 0.3
 })
 
+#def load_data_and_model(data_path, model_path):
+#    """Load test data and trained model with error handling"""
+#    try:
+#        columns = [
+#            'Coll_id', 'Mini1', 'Mini2', 'Vrel_inf', 'ImpParam',
+#            'Mfin1', 'Mfin2', 'Nstar', 'dM', 'dE', 'dL', 'dTheta'
+#        ]
+#        data = pd.read_csv(
+#            data_path,
+#            sep=r'\s+',
+#            comment='#',
+#            header=None,
+#            names=columns,
+#            skiprows=18
+#        )
+#        
+#        with open(model_path, 'rb') as f:
+#            model = pickle.load(f)
+#            
+#        return data, model
+#    
+#    except Exception as e:
+#        print(f"Error loading data or model: {e}")
+#        raise
+
 def load_data_and_model(data_path, model_path):
     """Load test data and trained model with error handling"""
     try:
@@ -145,12 +170,19 @@ def load_data_and_model(data_path, model_path):
             names=columns,
             skiprows=18
         )
-        
+
         with open(model_path, 'rb') as f:
             model = pickle.load(f)
-            
+
+        # Ensure the scaler has feature names if they exist in the model
+        if 'feature_names' in model and hasattr(model['scaler'], 'feature_names_in_'):
+            try:
+                model['scaler'].feature_names_in_ = model['feature_names']
+            except AttributeError:
+                pass
+
         return data, model
-    
+
     except Exception as e:
         print(f"Error loading data or model: {e}")
         raise
@@ -198,22 +230,49 @@ def apply_feature_engineering(X, feature_type='none'):
     else:
         raise ValueError(f"Unknown feature engineering type: {feature_type}")
 
+#def make_predictions(model, X_test):
+#    """Generate predictions from the model"""
+#    # Apply the same feature engineering as used in training
+#    feature_type = model.get('feature_engineering', 'none')
+#    X_test_engineered = apply_feature_engineering(X_test, feature_type)
+#    
+#    # Scale input data using the scaler from the model
+#    X_test_scaled = model['scaler'].transform(X_test_engineered)
+#    
+#    # Classification predictions
+#    y_pred = model['classifier'].predict(X_test_scaled)
+#    y_proba = model['classifier'].predict_proba(X_test_scaled)
+#    
+#    # Regression predictions
+#    mass_pred = model['regressor'].predict(X_test_scaled)
+#    
+#    return y_pred, y_proba, mass_pred, X_test_engineered.columns.tolist()
+
 def make_predictions(model, X_test):
     """Generate predictions from the model"""
     # Apply the same feature engineering as used in training
     feature_type = model.get('feature_engineering', 'none')
     X_test_engineered = apply_feature_engineering(X_test, feature_type)
-    
-    # Scale input data using the scaler from the model
-    X_test_scaled = model['scaler'].transform(X_test_engineered)
-    
+
+    # Ensure we have a DataFrame with proper column names
+    if not isinstance(X_test_engineered, pd.DataFrame):
+        X_test_engineered = pd.DataFrame(X_test_engineered, columns=X_test.columns)
+
+    # Scale input data - handle both with and without feature names
+    if hasattr(model['scaler'], 'feature_names_in_'):
+        # Scaler was fitted with feature names - ensure matching order
+        X_test_scaled = model['scaler'].transform(X_test_engineered[model['scaler'].feature_names_in_])
+    else:
+        # Scaler was fitted without feature names - convert to numpy array first
+        X_test_scaled = model['scaler'].transform(X_test_engineered.values)
+
     # Classification predictions
     y_pred = model['classifier'].predict(X_test_scaled)
     y_proba = model['classifier'].predict_proba(X_test_scaled)
-    
+
     # Regression predictions
     mass_pred = model['regressor'].predict(X_test_scaled)
-    
+
     return y_pred, y_proba, mass_pred, X_test_engineered.columns.tolist()
 
 def plot_mass_loss(true_mass_loss, pred_mass_loss, output_dir='plots'):
