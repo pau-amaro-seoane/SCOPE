@@ -12,7 +12,7 @@ in one or two remnants based on initial conditions.
 If you use this software for your research, I ask you to please cite the
 papers:
 
-    1-
+    1- https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
     2-
     3-
 
@@ -49,16 +49,16 @@ Usage examples
 -------------
 
 1. Training the model and evaluating performance:
-   $ python scope.py --train --datafile ./SPH_results/summary.txt [--regressor_type random_forest|gradient_boosting]
+   $ python scope_core.py --train --datafile ./SPH_results/summary.txt [--regressor_type random_forest|gradient_boosting]
 
 2. Making a prediction with custom parameters:
-   $ python scope.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
+   $ python scope_core.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
  
    You can use units of either km/s for the relative velocity (velocity at infinity) or escape
    velocity from the Sun (i.e. in 436.5 km/s)
 
 3. Getting help:
-   $ python scope.py --help
+   $ python scope_core.py --help
 
 Input Parameters
 ---------------

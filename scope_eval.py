@@ -24,7 +24,7 @@ assess model performance on:
 If you use this software for your research, I ask you to please cite the
 papers:
 
-    1-
+    1- https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
     2-
     3-
 
@@ -34,7 +34,10 @@ Key features:
 - Automatic directory creation for results.
 
 Usage:
-  $ python scope_eval_plots.py --data ./SPH_results/summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
+  $ python scope_eval.py --data ./SPH_results/summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
+
+Getting help:
+  $ python scope_eval.py --help
 
 Required Inputs:
   --data    : Path to test data file (space-separated format)
@@ -406,8 +409,8 @@ def plot_roc_curve(y_true, y_proba, output_dir='plots'):
               label=f'Max TPR-FPR threshold = {youden_threshold:.2f} (FPR = {fpr[youden_idx]:.2f}, TPR = {tpr[youden_idx]:.2f})')
     
     # Style improvements
-    ax.set_xlabel('False Positive Rate')
-    ax.set_ylabel('True Positive Rate')
+    ax.set_xlabel('False positive rate')
+    ax.set_ylabel('True positive rate')
     ax.set_title('Receiver Operating Characteristic (ROC)')
     ax.set_xlim(-0.02, 1.02)
     ax.set_ylim(-0.02, 1.02)
