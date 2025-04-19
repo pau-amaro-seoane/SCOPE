@@ -15,21 +15,20 @@ The toolkit consists of three specialized components:
 | `scope_eval.py` | Model evaluation | Diagnostic plots, performance metrics, threshold analysis |
 | `scope_test_pred.py` | Case testing | Extreme/regular case validation |
 
-## New Features (v1.1)
+## Features
 
-### Enhanced Evaluation Capabilities
-- **Advanced Feature Engineering Support**:
+### Enhanced evaluation capabilities
+- **Advanced feature engineering support**:
   - Physics-based features (total mass, mass ratio, energies)
   - Polynomial feature expansion
   - Combined physics+polynomial features
-- **Comprehensive Model Diagnostics**:
+- **Comprehensive model diagnostics**:
   - ROC curves with optimal threshold analysis
   - Youden's J statistic threshold evaluation
   - Residual analysis plots
-- **Publication-Ready Visualizations**:
+- **Visualizations**:
   - LaTeX typesetting for all mathematical expressions
   - Configurable font sizes and styles
-  - Professional color schemes
 
 ## Installation
 
