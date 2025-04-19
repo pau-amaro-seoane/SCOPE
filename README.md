@@ -11,25 +11,40 @@ The toolkit consists of three specialized components:
 
 | Component | Purpose | Key Features |
 |-----------|---------|--------------|
-| `scope_core.py` | Core ML pipeline | Training/prediction, model serialization |
-| `scope_eval.py` | Model evaluation | Diagnostic plots, performance metrics |
+| `scope_core.py` | Core ML pipeline | Training/prediction, model serialization, feature engineering |
+| `scope_eval.py` | Model evaluation | Diagnostic plots, performance metrics, threshold analysis |
 | `scope_test_pred.py` | Case testing | Extreme/regular case validation |
+
+## New Features (v1.1)
+
+### Enhanced Evaluation Capabilities
+- **Advanced Feature Engineering Support**:
+  - Physics-based features (total mass, mass ratio, energies)
+  - Polynomial feature expansion
+  - Combined physics+polynomial features
+- **Comprehensive Model Diagnostics**:
+  - ROC curves with optimal threshold analysis
+  - Youden's J statistic threshold evaluation
+  - Residual analysis plots
+- **Publication-Ready Visualizations**:
+  - LaTeX typesetting for all mathematical expressions
+  - Configurable font sizes and styles
+  - Professional color schemes
 
 ## Installation
 
-```zsh/bash
-$ git clone https://github.com/pau-amaro-seoane/SCOPE.git
-$ cd scope
-$ python -m venv .venv  # Creates hidden .venv folder
-$ source .venv/bin/activate # You will have to activate it every time
-$ pip install -r requirements.txt
-$ python scope_core.py --train --datafile ./SPH_results/summary.txt # For instance
-$ deactivate # When done working with scope
+```bash
+git clone https://github.com/pau-amaro-seoane/SCOPE.git
+cd SCOPE
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
+
 Requirements:
-- Python 3.6+
-- numpy, pandas, scikit-learn
-- matplotlib, seaborn (for evaluation)
+- Python 3.8+
+- numpy, pandas, scikit-learn>=1.0
+- matplotlib, seaborn
 - LaTeX (for publication-quality plots)
 
 ## Usage
@@ -37,35 +52,43 @@ Requirements:
 ### 1. Core functionality (`scope_core.py`)
 
 **Train a new model:**
-```zsh/bash
-$ python scope_core.py --train --datafile ./data/summary.txt [--regressor_type random_forest|gradient_boosting]
+```bash
+python scope_core.py --train --datafile ./data/summary.txt \
+    [--feature_engineering none|physics|polynomial|combined] \
+    [--regressor_type random_forest|gradient_boosting]
 ```
 
 **Make predictions:**
-```zsh/bash
-$ python scope_core.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 --b 0.3
+```bash
+python scope_core.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 --b 0.3
 ```
 
 ### 2. Model evaluation (`scope_eval.py`)
 
-Generate evaluation plots:
-```zsh/bash
-$ python scope_eval.py --data ./data/summary.txt --model stellar_collision_model.pkl --output results/
+Generate comprehensive evaluation plots:
+```bash
+python scope_eval.py --data ./data/summary.txt \
+    --model stellar_collision_model.pkl \
+    --output results/
 ```
 
-Outputs:
-- `mass_loss_comparison.pdf`
-- `confusion_matrix.pdf`
-- `feature_importance.pdf`
+**Output includes:**
+- `mass_loss_comparison.pdf` - Predicted vs true mass loss with RMSE/R²
+- `confusion_matrix.pdf` - Standard classification performance
+- `optimal_confusion_matrix.pdf` - Using ROC-optimized threshold
+- `youden_confusion_matrix.pdf` - Using Youden's J statistic threshold  
+- `roc_curve.pdf` - With AUC score and threshold markers
+- `residuals_plot.pdf` - Regression error analysis
+- `feature_importance.pdf` - Top influential parameters
 
 ### 3. Case testing (`scope_test_pred.py`)
 
 Test specific scenarios:
-```zsh/bash
-$ python scope_test_pred.py --case extreme --model stellar_collision_model.pkl
+```bash
+python scope_test_pred.py --case extreme --model stellar_collision_model.pkl
 ```
 
-Available test modes:
+**Available test modes:**
 - `--case extreme`: High-velocity/low-impact cases
 - `--case normal`: Typical collision scenarios
 - `--custom`: Specify custom parameters
@@ -82,10 +105,10 @@ Coll_id, Mini1, Mini2, Vrel_inf, ImpParam, Mfin1, Mfin2, Nstar, dM, dE, dL, dThe
 ### Machine Learning Approach
 - **Classifier**: Random Forest (300 trees) for remnant prediction
 - **Regressor**: Gradient Boosting (500 trees) for mass loss
-- **Features**: 
-  - Initial masses (m₁, m₂)
-  - Relative velocity (v∞)
-  - Impact parameter (b)
+- **Feature Engineering**:
+  - Base features: Initial masses (m₁, m₂), relative velocity (v∞), impact parameter (b)
+  - Physics features: Total mass, mass ratio, kinetic/binding energies
+  - Polynomial features: Quadratic terms and interactions
 
 ### Physical units
 - Masses: Solar masses (M☉)
@@ -102,26 +125,18 @@ R² Score: 0.8813
 Model saved to stellar_collision_model.pkl
 ```
 
-### Prediction output
+### Evaluation Output
 ```text
-STELLAR COLLISION PREDICTION RESULTS
-====================================
-Primary mass (m1):      1.500 M☉
-Secondary mass (m2):    2.000 M☉
-Relative velocity:      500.0 km/s
-Impact parameter (b):   0.300
-
-OUTCOME:
-Remnants:               1 remnant with mass 3.217 M☉
-Mass lost:              0.283 M☉ (8.09% of total)
-Probability (1 remnant): 92.34%
-Probability (2 remnants): 7.66%
+Generating evaluation plots...
+- ROC AUC: 0.9812
+- Optimal threshold: 0.42 (FPR=0.08, TPR=0.95)
+- Mass loss RMSE: 0.0234
+Plots saved to results/ directory
 ```
 
 ## License
 
-If you use this software for your research, I ask you to please cite the
-papers:
+If you use this software for your research, please cite:
 
 1. Freitag, Marc ; Benz, Willy: "A comprehensive set of simulations of high-velocity collisions between main-sequence stars", MNRAS Volume 358, Issue 4, pp. 1133-1158, 2005
 ```
