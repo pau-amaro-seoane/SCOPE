@@ -7,51 +7,67 @@ Stellar Collision Outcome Predictor and Estimator - Evaluation Toolkit (SCOPE-EV
 
 A comprehensive evaluation system for machine learning models predicting
 stellar collision outcomes. This tool generates diagnostic plots and metrics to
-assess model performance on:
+assess model performance on multiple aspects:
 
-1. Remnant count classification (1 vs 2 remnants)
-   - Confusion matrices
-   - Classification metrics
-   
-2. Mass loss regression
-   - Predicted against true mass loss
-   - RMSE and R² scores
-   
-3. Feature importance analysis
+1. Remnant Classification (1 vs 2 remnants):
+   - Confusion matrices (standard, optimal threshold, Youden's J statistic)
+   - ROC curve with AUC score and threshold analysis
+   - Classification metrics visualization
+
+2. Mass Loss Regression:
+   - Predicted vs true mass loss scatter plot
+   - Residual analysis plot
+   - RMSE and R² metrics visualization
+
+3. Feature Importance Analysis:
    - Relative importance of physical parameters
-   - LaTeX-formatted mathematical notation
+   - Automatic LaTeX formatting for mathematical notation
+   - Support for original and engineered features
+   - Special handling for polynomial/interaction terms
 
-If you use this software for your research, I ask you to please cite the
-papers:
+4. Advanced Feature Engineering Support:
+   - Physics-based features (total mass, mass ratio, energies)
+   - Polynomial feature expansion
+   - Combined physics+polynomial features
+   - Automatic feature scaling
 
-    1- https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
-    2-
-    3-
-
-Key features:
-- Configurable font sizing for the plots.
-- Seaborn "white" style with subtle grid.
-- Automatic directory creation for results.
+Key Features:
+- Seaborn "white" style with subtle grid
+- LaTeX typesetting for all mathematical expressions
+- Automatic directory creation for results
+- Comprehensive error handling
+- Configurable font sizing for all plot elements
+- Support for multiple threshold analysis methods
 
 Usage:
-  $ python scope_eval.py --data ./SPH_results/summary.txt --model stellar_collision_model.pkl --output plots_evaluate_model
+  $ python scope_eval.py --data ./SPH_results/summary.txt --model model.pkl --output plots_dir
 
-Getting help:
-  $ python scope_eval.py --help
+Required Arguments:
+  --data    Path to test data file (space-separated format)
+  --model   Path to trained model pickle file
+  --output  Directory to save output plots (will be created if doesn't exist)
 
-Required Inputs:
-  --data    : Path to test data file (space-separated format)
-  --model   : Path to trained model pickle file (*.pkl)
-  --output  : Directory to save plots
-
-Outputs:
+Output Files:
   - mass_loss_comparison.pdf
-  - confusion_matrix.pdf  
+  - confusion_matrix.pdf
+  - optimal_confusion_matrix.pdf
+  - youden_confusion_matrix.pdf
+  - roc_curve.pdf
+  - residuals_plot.pdf
   - feature_importance.pdf
+
+If you use this software for your research, please cite these papers
+as well as the software itself and the author:
+
+  1. https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
+  2. [Additional paper reference]
+  3. [Additional paper reference]
 
 Author: Pau Amaro Seoane
 Email: amaro@riseup.net
 License: ISC license
+Version: 1.1
+Last Updated: 2025-04-20
 
 Copyright (c) 2025, Pau Amaro Seoane
 
@@ -252,9 +268,9 @@ def plot_confusion_matrix(y_true, y_pred, output_dir='plots'):
                 annot_kws={'size': BASE_FONT_SIZE})
     
     # Labels with LaTeX
-    ax.set_xlabel(r'\textbf{Predicted outcome}')
-    ax.set_ylabel(r'\textbf{True outcome}')
-    ax.set_title(r'Remnant count classification')
+    ax.set_xlabel(r'$\textbf{Predicted outcome}$')
+    ax.set_ylabel(r'$\textbf{True outcome}$')
+    ax.set_title(r'{Remnant count classification}')
     
     # Adjust tick labels
     ax.xaxis.tick_top()
@@ -272,58 +288,59 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
     
     # Map feature names to LaTeX symbols
     latex_labels = {
-        'Mini1': r'$m_1\,(M_\odot)$',
-        'Mini2': r'$m_2\,(M_\odot)$',
-        'Vrel_inf': r'$v_\infty/v_{\rm esc}$',
-        'ImpParam': r'$b$',
-        'q': r'$q = m_1/m_2$',
-        'Mtot': r'$M_{\rm tot}$',
-        'E_spec': r'$E_{\rm spec}$',
-        'L_proxy': r'$L_{\rm proxy}$',
-        'total_mass': r'$M_{\rm tot}$',
-        'mass_ratio': r'$q$',
-        'kinetic_energy': r'$E_{\rm kin}$',
-        'angular_momentum': r'$L$',
-        'binding_energy': r'$E_{\rm bind}$'
+        'Mini1': r'm_1',
+        'Mini2': r'm_2',
+        'Vrel_inf': r'v_\infty',
+        'ImpParam': r'b',
+        'total_mass': r'M_{\rm tot}',
+        'mass_ratio': r'q',
+        'kinetic_energy': r'E_{\rm kin}',
+        'angular_momentum': r'L',
+        'binding_energy': r'E_{\rm bind}'
     }
     
     # Original features to highlight
     original_features = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
     
-    # Convert feature_names to list if it's not already
-    if not isinstance(feature_names, list):
-        feature_names = list(feature_names)
-    
-    # Create labels for all features, including polynomial terms
     formatted_labels = []
-    is_original = []  # Track which features are original
+    is_original = []
     
     for i in indices:
         if i < len(feature_names):
             feature = feature_names[i]
-            # Check if this is an original feature
             original = feature in original_features
             is_original.append(original)
             
             if feature in latex_labels:
-                formatted_labels.append(latex_labels[feature])
-            elif ' ' in feature:  # This is likely a polynomial term
-                parts = feature.split(' ')
-                if len(parts) == 2:  # Format: "x0 x x1"
-                    try:
-                        label1 = latex_labels.get(parts[0], parts[0])
-                        label2 = latex_labels.get(parts[1], parts[1])
-                        formatted_labels.append(f"{label1}·{label2}")
-                    except ValueError:
-                        formatted_labels.append(feature)
+                formatted_labels.append(f"${latex_labels[feature]}$")
+            
+            # Handle polynomial terms like "b^2" or "b 2"
+            elif ' ' in feature:  
+                parts = feature.split()
+                if len(parts) == 2:
+                    # Handle squared terms
+                    if parts[1] == '^2' or parts[1] == '2':
+                        base = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
+                        formatted_labels.append(f"${base}^{{2}}$")
+                    
+                    # Handle interaction terms
+                    else:
+                        part1 = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
+                        part2 = latex_labels.get(parts[1], f"\\mathrm{{{parts[1]}}}")
+                        formatted_labels.append(f"${part1} \\cdot {part2}$")
+                
                 else:
-                    formatted_labels.append(feature)
+                    formatted_labels.append(f"\\texttt{{{feature}}}")
+            
+            # Handle caret-style exponents
+            elif '^' in feature:
+                base, exp = feature.split('^')
+                base_label = latex_labels.get(base, f"\\mathrm{{{base}}}")
+                formatted_labels.append(f"${base_label}^{{{exp}}}$")
+            
             else:
-                formatted_labels.append(feature)
-        else:
-            formatted_labels.append(f"Feature {i}")
-            is_original.append(False)
-    
+                formatted_labels.append(f"\\texttt{{{feature}}}")
+
     # Limit to top 15 features if there are too many
     if len(indices) > 15:
         indices = indices[:15]
@@ -456,7 +473,7 @@ def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
                 square=True, cbar=False, ax=ax1,
                 annot_kws={"size": TITLE_FONT_SIZE})
     
-    ax1.set_title(f'Confusion Matrix (Optimal Threshold = {optimal_threshold:.3f})')
+    ax1.set_title(f'Confusion matrix (Optimal threshold = {optimal_threshold:.3f})')
     ax1.set_xlabel('Predicted outcome')
     ax1.set_ylabel('True outcome')
     ax1.xaxis.tick_top()
@@ -475,7 +492,7 @@ def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
                 square=True, cbar=False, ax=ax2,
                 annot_kws={"size": TITLE_FONT_SIZE})
     
-    ax2.set_title(f'Confusion Matrix (Youden Threshold = {youden_threshold:.3f})')
+    ax2.set_title(f'Confusion matrix (Youden threshold = {youden_threshold:.3f})')
     ax2.set_xlabel('Predicted outcome')
     ax2.set_ylabel('True outcome')
     ax2.xaxis.tick_top()
@@ -515,7 +532,7 @@ def plot_residuals(true_values, pred_values, output_dir='plots'):
     # Labels and colorbar
     ax.set_xlabel('True mass loss fraction')
     ax.set_ylabel('Residuals (predicted - true)')
-    ax.set_title('Residual Analysis')
+    ax.set_title('Residual analysis')
     
     # Add colorbar like in plot_mass_loss
     cbar = plt.colorbar(sc)
