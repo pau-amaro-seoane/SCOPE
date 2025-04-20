@@ -6,21 +6,30 @@ SCOPE: Stellar Collision Outcome Predictor and Estimator
 =========================================================
 
 A machine learning tool for predicting the outcomes of stellar collisions using
-Random Forest classification. The model predicts whether a collision will result
-in one or two remnants based on initial conditions.
+random forest classification and regression. The model predicts whether a
+collision will result in one or two remnants and estimates the mass loss based
+on initial conditions.
 
-If you use this software for your research, I ask you to please cite the
-papers:
+Key features
+------------
+- Predicts remnant count (1 or 2 stars) with probability estimates
+- Estimates mass loss during collision
+- Supports multiple feature engineering approaches
+- Includes hyperparameter tuning capability
+- Handles both training and prediction modes
+- Provides detailed evaluation metrics
 
-    1- https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
-    2-
-    3-
+If uou use this software for your research, please cite these papers
+as well as the software itself:
 
-Author: Pau Amaro Seoane
-Email: amaro@riseup.net
-License: ISC license
+1. https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
+   SCOPE benefits from the SPH simulations of this paper.
 
-Copyright (c) 2025, Pau Amaro Seoane
+2. [additional paper reference]
+
+3. [additional paper reference]
+
+Copyright (c) 2025, Pau Amaro Seoane, amaro@riseup.net
 
 Permission to use, copy, modify, and/or distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -35,74 +44,111 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 Installation
--------------
+------------
 
-$ git clone https://github.com/pau-amaro-seoane/SCOPE.git           # Clone
-$ cd scope                                                          # Enter the repo
-$ python -m venv .venv                                              # Creates hidden .venv folder
-$ source .venv/bin/activate                                         # You will have to activate it every time
-$ pip install -r requirements.txt                                   # Installs requirements locally
-$ python scope_core.py --train --datafile ./SPH_results/summary.txt # For instance
-$ deactivate                                                        # When done working with scope
+$ git clone https://github.com/pau-amaro-seoane/SCOPE.git
+$ cd scope
+$ python -m venv .venv
+$ source .venv/bin/activate
+$ pip install -r requirements.txt
 
-Usage examples
--------------
+Core functionality
+-----------------
+The tool operates in three main modes:
 
-1. Training the model and evaluating performance:
-   $ python scope_core.py --train --datafile ./SPH_results/summary.txt [--regressor_type random_forest|gradient_boosting]
+1. Training mode (--train):
 
-2. Making a prediction with custom parameters:
-   $ python scope_core.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 (or --vrel_vsun 1.145) --b 0.3
- 
-   You can use units of either km/s for the relative velocity (velocity at infinity) or escape
-   velocity from the Sun (i.e. in 436.5 km/s)
+   $ python scope_core.py --train --datafile ./SPH_results/summary.txt \
+         [--regressor_type random_forest|gradient_boosting] \
+         [--feature_engineering none|polynomial|physics|combined]
 
-3. Getting help:
+   Note that the summary.txt datafile is a requirement to train SCOPE. 
+   This is the summary file from the 16,000 SPH simulations of
+   https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
+
+2. Prediction mode (--predict):
+
+   $ python scope_core.py --predict --m1 1.5 --m2 2.0 \
+        (--vrel_kms 500 | --vrel_vsun 1.145) --b 0.3
+
+
+3. Hyperparameter tuning (--fine-tune):
+
+   $ python scope_core.py --fine-tune --datafile ./SPH_results/summary.txt
+
+4. Getting help:
+
    $ python scope_core.py --help
 
-Input Parameters
+
+Feature engineering options
+--------------------------
+The --feature_engineering parameter controls how input features are transformed:
+
+1. none (default): uses basic features (m1, m2, vrel, b)
+2. polynomial: adds quadratic terms and interactions (m1², m2², m1×m2, etc.)
+3. physics: adds physically motivated features:
+   - total mass (m1 + m2)
+   - mass ratio (min(m1,m2)/max(m1,m2))
+   - kinetic energy (m1×m2×v²)
+   - angular momentum (b×m1×m2×v)
+   - binding energy (m1×m2/(m1+m2))
+4. combined: applies both physics and polynomial transformations
+
+Example with physics features:
+
+   $ python scope_core.py --train --datafile data.txt --feature_engineering physics
+
+
+Input parameters
 ---------------
-- m1, m2: Masses of the colliding stars in solar masses (M☉)
-- vrel: Relative velocity at infinity (km/s or solar escape velocity units)
-- b: Impact parameter (dimensionless, 0 = head-on collision)
-- datafile: Path to training data file (default: ./SPH_results/summary.txt)
-- regressor_type: Type of regressor to use for mass prediction (random_forest or gradient_boosting)
-
-Output
-------
-For predictions:
-- Predicted number of remnants (1 or 2)
-- Probability estimates for each outcome
-- Predicted mass lost (if mass loss predictor is enabled)
-
 For training:
-- Model accuracy metrics
-- Feature importance plot
-- Confusion matrix
+--datafile: path to training data (space-separated format)
+--regressor_type: random_forest (faster) or gradient_boosting (more accurate)
+--feature_engineering: feature transformation method (see above)
 
-Data Requirements
+For prediction:
+--m1, --m2: stellar masses in solar masses (M☉)
+--b: impact parameter (0=head-on, 1=grazing)
+velocity: either --vrel_kms (km/s) or --vrel_vsun (solar escape velocity units)
+
+Data requirements
 ----------------
-The training data file should contain the following columns:
+Training data should contain these columns:
+
 Coll_id, Mini1, Mini2, Vrel_inf, ImpParam, Mfin1, Mfin2, Nstar, dM, dE, dL, dTheta
 
-Note: Vrel_inf in the data file should be in units of 436.5 km/s
 
-Implementation Details
----------------------
-- Uses Random Forest classifier with 300 trees
-- For mass prediction, can use either:
-  - Random Forest regressor (default, faster parallel training)
-  - Gradient Boosted regressor (500 trees, Huber loss, slightly more accurate)
-- Implements Gini impurity for node splitting
-- Converts velocity units automatically (km/s ↔ 436.5 km/s units)
-- Produces publication-quality plots with LaTeX formatting
+Note: Vrel_inf should be in units of 436.5 km/s (solar escape velocity)
+
+Output details
+-------------
+For training:
+- Model accuracy and feature importance
+- Saved model file (stellar_collision_model.pkl)
+- Hyperparameter optimization results (when using --fine-tune)
+
+For prediction:
+- Predicted number of remnants (1 or 2)
+- Probability estimates for each outcome
+- Predicted mass lost (fraction and absolute value)
+- Final system mass(es)
+
+Implementation notes
+-------------------
+- Uses random forest classifier with 300 trees (default)
+- Regression options: random forest (300 trees) or gradient boosting (500 trees)
+- Implements gini impurity for node splitting
+- Automatically converts velocity units
+- Produces detailed evaluation metrics
 - Handles both training and prediction modes
 
 Dependencies
 ------------
-- Python 3.6+
-- numpy, pandas, scikit-learn, matplotlib, seaborn
-- LaTeX (for text rendering in plots)
+- python 3.8+
+- numpy, pandas, scikit-learn>=1.0
+- matplotlib, seaborn
+- latex
 """
 
 import numpy as np
