@@ -59,8 +59,10 @@ The tool operates in three main modes:
 1. Training mode (--train):
 
    $ python scope_core.py --train --datafile ./SPH_results/summary.txt \
-         [--regressor_type random_forest|gradient_boosting] \
-         [--feature_engineering none|polynomial|physics|combined]
+         [--regressor_type random_forest|gradient_boosting]            \
+         [--feature_engineering none|polynomial|physics|combined]      \
+         [--prediction_thres {0p5,youden,optimal}]                     \
+         [--font FONT]
 
    Note that the summary.txt datafile is a requirement to train SCOPE. 
    This is the summary file from the 16,000 SPH simulations of
@@ -80,7 +82,6 @@ The tool operates in three main modes:
 
    $ python scope_core.py --help
 
-
 Feature engineering options
 --------------------------
 The --feature_engineering parameter controls how input features are transformed:
@@ -99,6 +100,29 @@ Example with physics features:
 
    $ python scope_core.py --train --datafile data.txt --feature_engineering physics
 
+Prediction threshold options
+-----------------------------
+The --prediction_thres parameter chooses between one of three possibilities:
+
+1. 0p5     - An artificial, hard-linked threshold, artificial
+             The 0.5 threshold assumes:
+
+             (a) Balanced classes: Equal numbers of 1-remnant and 2-remnant collisions.
+             (b) Equal costs: Misclassifying a 1-remnant as 2 (or vice versa) is equally bad.
+
+             This has a series of issues,
+
+             (a) Stellar collision outcomes are likely imbalanced (e.g., more 1-remnant events).
+             (b) The physical cost of misclassification may not be symmetric 
+                 (e.g., falsely predicting 2 remnants might be worse for follow-up observations).
+          
+2. youden  - Based on Youden J-statistics; Maximizes the vertical distance between ROC curve and the diagonal.
+
+             t_youden=argmax[ TPR(t)−FPR(t) ]
+
+3. optimal - Min. Euclidean Distance; The optimal threshold should minimize the expected "cost"
+
+             t_opt=argmin[ sqrt( (0−FPR(t))^2+(1−TPR(t))^2 ) ]
 
 Input parameters
 ---------------
