@@ -52,10 +52,17 @@ Requirements:
 
 **Train a new model:**
 ```bash
-python scope_core.py --train --datafile ./data/summary.txt \
+python scope_core.py --train --datafile ./data/summary.txt   \
     [--feature_engineering none|physics|polynomial|combined] \
-    [--regressor_type random_forest|gradient_boosting]
+    [--regressor_type random_forest|gradient_boosting]       \
+    [--prediction_thres {0p5,youden,optimal}]                \
+    [--font FONT]
 ```
+
+   Note that the `summary.txt` datafile is a requirement to train SCOPE. 
+   This is the summary file from the 16,000 SPH simulations of
+   https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
+
 
 **Make predictions:**
 ```bash
@@ -110,8 +117,8 @@ Coll_id, Mini1, Mini2, Vrel_inf, ImpParam, Mfin1, Mfin2, Nstar, dM, dE, dL, dThe
   - Polynomial features: Quadratic terms and interactions
 
 ### Physical units
-- Masses: Solar masses (M☉)
-- Velocities: km/s or v_esc(☉) units (436.5 km/s)
+- Masses: Solar masses (Msun)
+- Velocities: km/s or v_esc(Sun) units (436.5 km/s)
 - Impact parameter: Normalized [0-1]
 
 ## Examples
@@ -157,7 +164,20 @@ archivePrefix = {arXiv},
       adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 ```
-2.
+2. Pedregosa et al.: "Scikit-learn: Machine Learning in Python", JMLR 12, pp. 2825-2830, 2011
+```
+@article{scikit-learn,
+  title={Scikit-learn: Machine Learning in {P}ython},
+  author={Pedregosa, F. and Varoquaux, G. and Gramfort, A. and Michel, V.
+          and Thirion, B. and Grisel, O. and Blondel, M. and Prettenhofer, P.
+          and Weiss, R. and Dubourg, V. and Vanderplas, J. and Passos, A. and
+          Cournapeau, D. and Brucher, M. and Perrot, M. and Duchesnay, E.},
+  journal={Journal of Machine Learning Research},
+  volume={12},
+  pages={2825--2830},
+  year={2011}
+}
+```
 3.
 
 Author: Pau Amaro Seoane, amaro@riseup.net
