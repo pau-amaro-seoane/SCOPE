@@ -399,125 +399,224 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
             
             else:
                 formatted_labels.append(f"\\texttt{{{feature}}}")
+    indices = np.argsort(importance)
+    
+    # Map feature names to LaTeX symbols
+    latex_labels = {
+        'Mini1': r'm_1',
+        'Mini2': r'm_2',
+        'Vrel_inf': r'v_\infty',
+        'ImpParam': r'b',
+        'total_mass': r'M_{\rm tot}',
+        'mass_ratio': r'q',
+        'kinetic_energy': r'E_{\rm kin}',
+        'angular_momentum': r'L',
+        'binding_energy': r'E_{\rm bind}'
+    }
+    
+    # Original features to highlight
+    original_features = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
+    
+    formatted_labels = []
+    is_original = []
+    
+    for i in indices:
+        if i < len(feature_names):
+            feature = feature_names[i]
+            original = feature in original_features
+            is_original.append(original)
+            
+            if feature in latex_labels:
+                formatted_labels.append(f"${latex_labels[feature]}$")
+            
+            # Handle polynomial terms like "b^2" or "b 2"
+            elif ' ' in feature:  
+                parts = feature.split()
+                if len(parts) == 2:
+                    # Handle squared terms
+                    if parts[1] == '^2' or parts[1] == '2':
+                        base = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
+                        formatted_labels.append(f"${base}^{{2}}$")
+                    
+                    # Handle interaction terms
+                    else:
+                        part1 = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
+                        part2 = latex_labels.get(parts[1], f"\\mathrm{{{parts[1]}}}")
+                        formatted_labels.append(f"${part1} \\cdot {part2}$")
+                
+                else:
+                    formatted_labels.append(f"\\texttt{{{feature}}}")
+            
+            # Handle caret-style exponents
+            elif '^' in feature:
+                base, exp = feature.split('^')
+                base_label = latex_labels.get(base, f"\\mathrm{{{base}}}")
+                formatted_labels.append(f"${base_label}^{{{exp}}}$")
+            
+            else:
+                formatted_labels.append(f"\\texttt{{{feature}}}")
 
-    # Limit to top 15 features if there are too many
-    if len(indices) > 15:
-        indices = indices[:15]
-        formatted_labels = formatted_labels[:15]
-        is_original = is_original[:15]
-    
-    fig, ax = plt.subplots(figsize=(10, max(4, len(indices) * 0.4)))
-    
-    # Check if we only have original features
-    only_original_features = all(is_original)
-    
-    # Horizontal bar plot with different colors for original vs engineered features
-    bars = []
-    for i, (idx, original) in enumerate(zip(range(len(indices)), is_original)):
-        # If only original features, use steelblue for all
-        color = 'steelblue' if only_original_features else ('darkred' if original else 'steelblue')
-        bar = ax.barh(idx, importance[indices[idx]], color=color, 
-                     edgecolor='black', linewidth=0.7)
-        bars.append(bar)
-    
-    # Annotate values
-    for i, (v, bar) in enumerate(zip(importance[indices], bars)):
-        ax.text(bar[0].get_width() + 0.01, bar[0].get_y() + bar[0].get_height()/2,
-                f'{v:.3f}', va='center', ha='left')
-    
-    # Labels and ticks
-    ax.set_yticks(range(len(indices)))
-    ax.set_yticklabels(formatted_labels)
-    ax.set_xlabel(r'\textbf{Relative importance}')
-    ax.set_xlim(0, importance.max() * 1.2)
-    
-    # Add legend only if we have both original and engineered features
-    if not only_original_features:
-        from matplotlib.patches import Patch
-        legend_elements = [
-            Patch(facecolor='darkred', edgecolor='black', label='Original features'),
-            Patch(facecolor='steelblue', edgecolor='black', label='Engineered features')
-        ]
-        ax.legend(handles=legend_elements, loc='lower right')
-       
-    plt.tight_layout()
-    plt.savefig(f'{output_dir}/feature_importance.pdf', bbox_inches='tight')
-    plt.close()
+#def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
+#    """Create ROC curve plot with threshold markers using stored model thresholds"""
+#    fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
+#    roc_auc = auc(fpr, tpr)
+#    
+#    fig, ax = plt.subplots(figsize=(6, 5))
+#    
+#    # Get stored threshold values from the model
+#    if 'thresholds' in model:
+#        threshold_data = model['thresholds']
+#    else:
+#        # Fallback to calculating thresholds if not stored in model
+#        threshold_data = {
+#            '0p5': 0.5,
+#            'optimal': thresholds[np.argmin(np.sqrt((0 - fpr)**2 + (1 - tpr)**2))],
+#            'youden': thresholds[np.argmax(tpr - fpr)]
+#        }
+#    
+#    # Find indices for each threshold method
+#    threshold_05_idx = np.argmin(np.abs(thresholds - threshold_data['0p5']))
+#    optimal_idx = np.argmin(np.abs(thresholds - threshold_data['optimal']))
+#    youden_idx = np.argmin(np.abs(thresholds - threshold_data['youden']))
+#    
+#    # Get the actual FPR/TPR values at these thresholds
+#    threshold_05_fpr = fpr[threshold_05_idx]
+#    threshold_05_tpr = tpr[threshold_05_idx]
+#    optimal_fpr = fpr[optimal_idx]
+#    optimal_tpr = tpr[optimal_idx]
+#    youden_fpr = fpr[youden_idx]
+#    youden_tpr = tpr[youden_idx]
+#    
+#    # Plot ROC curve
+#    ax.plot(fpr, tpr, color='steelblue', linewidth=2.5, 
+#            label=f'ROC curve (AUC = {roc_auc:.3f})')
+#    
+#    # Plot diagonal reference line
+#    ax.plot([0, 1], [0, 1], 'k--', linewidth=1.2, alpha=0.7,
+#            label='Random classifier')
+#    
+#    # Plot threshold points using the exact values from the model
+#    ax.scatter(threshold_05_fpr, threshold_05_tpr, s=100, 
+#              color='crimson', edgecolor='black', linewidth=0.8, zorder=5,
+#              label=f'Threshold = 0.5 ({threshold_05_fpr:.2f}, {threshold_05_tpr:.2f})')
+#    
+#    ax.scatter(optimal_fpr, optimal_tpr, s=100, 
+#              color='forestgreen', edgecolor='black', linewidth=0.8, zorder=5,
+#              label=f'Optimal threshold = {threshold_data["optimal"]:.2f} (FPR = {optimal_fpr:.2f}, TPR = {optimal_tpr:.2f})')
+#    
+#    ax.scatter(youden_fpr, youden_tpr, s=100, 
+#              color='darkorange', edgecolor='black', linewidth=0.8, zorder=5,
+#              label=f'Max TPR-FPR threshold = {threshold_data["youden"]:.2f} (FPR = {youden_fpr:.2f}, TPR = {youden_tpr:.2f})')
+#    
+#    # Style improvements
+#    ax.set_xlabel('False positive rate')
+#    ax.set_ylabel('True positive rate')
+#    ax.set_title('Receiver Operating Characteristic (ROC)')
+#    ax.set_xlim(-0.02, 1.02)
+#    ax.set_ylim(-0.02, 1.02)
+#    ax.legend(loc='lower right', frameon=True, framealpha=0.9)
+#    
+#    # Add grid for better readability
+#    ax.grid(True, linestyle='--', alpha=0.3)
+#    
+#    plt.tight_layout()
+#    plt.savefig(f'{output_dir}/roc_curve.pdf', bbox_inches='tight')
+#    plt.close()
+#
+#    # Generate confusion matrices using the exact thresholds from the model
+#    plot_optimal_confusion_matrix(y_true, y_proba, threshold_data, output_dir)
 
-def plot_roc_curve(y_true, y_proba, output_dir='plots'):
-    """Create ROC curve plot with threshold markers"""
+def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
+    """Create ROC curve plot with threshold markers using stored model thresholds"""
+    # Calculate ROC curve
     fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
     roc_auc = auc(fpr, tpr)
-    
+
     fig, ax = plt.subplots(figsize=(6, 5))
-    
-    # Find threshold = 0.5 point
-    threshold_05_idx = np.argmin(np.abs(thresholds - 0.5))
-    
-    # Find optimal threshold (closest to perfect model at (0,1))
-    distances = np.sqrt((0 - fpr)**2 + (1 - tpr)**2)
-    optimal_idx = np.argmin(distances)
-    optimal_threshold = thresholds[optimal_idx]
-    
-    # Find threshold with maximum TPR+FPR (Youden's J statistic)
-    youden_idx = np.argmax(tpr - fpr)
-    youden_threshold = thresholds[youden_idx]
-    
+
+    # Get stored threshold values from the model and convert numpy floats to native Python floats
+    if 'thresholds' in model:
+        threshold_data = {
+            '0p5': float(model['thresholds']['0p5']),
+            'youden': float(model['thresholds']['youden']),
+            'optimal': float(model['thresholds']['optimal'])
+        }
+        print(f"Using stored thresholds from model: {threshold_data}")
+    else:
+        # Fallback if thresholds not in model
+        threshold_data = {
+            '0p5': 0.5,
+            'optimal': float(thresholds[np.argmin(np.sqrt((0 - fpr)**2 + (1 - tpr)**2))]),
+            'youden': float(thresholds[np.argmax(tpr - fpr)])
+        }
+
+    # Find the closest points on ROC curve for each threshold
+    threshold_points = {}
+    for name, thresh in threshold_data.items():
+        idx = np.argmin(np.abs(thresholds - thresh))
+        threshold_points[name] = (fpr[idx], tpr[idx], thresh)
+
     # Plot ROC curve
-    ax.plot(fpr, tpr, color='steelblue', linewidth=2.5, 
+    ax.plot(fpr, tpr, color='steelblue', linewidth=2.5,
             label=f'ROC curve (AUC = {roc_auc:.3f})')
-    
+
     # Plot diagonal reference line
     ax.plot([0, 1], [0, 1], 'k--', linewidth=1.2, alpha=0.7,
             label='Random classifier')
-    
-    # Plot threshold points with improved markers
-    ax.scatter(fpr[threshold_05_idx], tpr[threshold_05_idx], s=100, 
-              color='crimson', edgecolor='black', linewidth=0.8, zorder=5,
-              label=f'Threshold = 0.5 ({fpr[threshold_05_idx]:.2f}, {tpr[threshold_05_idx]:.2f})')
-    
-    ax.scatter(fpr[optimal_idx], tpr[optimal_idx], s=100, 
-              color='forestgreen', edgecolor='black', linewidth=0.8, zorder=5,
-              label=f'Optimal threshold = {optimal_threshold:.2f} (FPR = {fpr[optimal_idx]:.2f}, TPR = {tpr[optimal_idx]:.2f})')
-    
-    ax.scatter(fpr[youden_idx], tpr[youden_idx], s=100, 
-              color='darkorange', edgecolor='black', linewidth=0.8, zorder=5,
-              label=f'Max TPR-FPR threshold = {youden_threshold:.2f} (FPR = {fpr[youden_idx]:.2f}, TPR = {tpr[youden_idx]:.2f})')
-    
+
+    # Plot threshold points with more compact labels
+    colors = {'0p5': 'crimson', 'optimal': 'forestgreen', 'youden': 'darkorange'}
+    markers = []
+
+    for name, (fp, tp, thresh) in threshold_points.items():
+        marker = ax.scatter(fp, tp, s=100, color=colors[name],
+                           edgecolor='black', linewidth=0.8, zorder=5)
+        markers.append((marker, f'{name} = {thresh:.3f}'))
+
+    # Create custom legend that fits better
+    from matplotlib.lines import Line2D
+    legend_elements = [
+        Line2D([0], [0], color='steelblue', lw=2.5, label=f'ROC (AUC = {roc_auc:.3f})'),
+        Line2D([0], [0], color='k', linestyle='--', lw=1.2, label='Random'),
+        Line2D([0], [0], marker='o', color='w', label='Thresholds:',
+              markerfacecolor='black', markersize=10)
+    ]
+
+    # Add threshold markers to legend
+    for name in ['0p5', 'optimal', 'youden']:
+        fp, tp, thresh = threshold_points[name]
+        legend_elements.append(
+            Line2D([0], [0], marker='o', color='w',
+                  label=f'{name}: {thresh:.3f}',
+                  markerfacecolor=colors[name], markersize=10)
+        )
+
+    # Create legend with two columns to save space
+    leg = ax.legend(handles=legend_elements, loc='lower right',
+                   frameon=True, framealpha=0.9, ncol=2)
+
+    # Adjust layout to prevent legend cutoff
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+
     # Style improvements
     ax.set_xlabel('False positive rate')
     ax.set_ylabel('True positive rate')
     ax.set_title('Receiver Operating Characteristic (ROC)')
     ax.set_xlim(-0.02, 1.02)
     ax.set_ylim(-0.02, 1.02)
-    ax.legend(loc='lower right', frameon=True, framealpha=0.9)
-    
-    # Add grid for better readability
     ax.grid(True, linestyle='--', alpha=0.3)
-    
-    plt.tight_layout()
+
     plt.savefig(f'{output_dir}/roc_curve.pdf', bbox_inches='tight')
     plt.close()
 
-    plot_optimal_confusion_matrix(y_true, y_proba, output_dir)
+    # Generate confusion matrices
+    plot_optimal_confusion_matrix(y_true, y_proba, threshold_data, output_dir)
 
-def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
-    """Create confusion matrices using the optimal and Youden thresholds"""
-    # Find optimal threshold
-    fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
-    distances = np.sqrt((0 - fpr)**2 + (1 - tpr)**2)
-    optimal_idx = np.argmin(distances)
-    optimal_threshold = thresholds[optimal_idx]
-    
-    # Find Youden's J statistic threshold (maximum TPR-FPR)
-    youden_idx = np.argmax(tpr - fpr)
-    youden_threshold = thresholds[youden_idx]
-    
-    # Generate predictions using optimal threshold
-    y_pred_optimal = (y_proba[:, 1] >= optimal_threshold).astype(int)
-    
-    # Generate predictions using Youden threshold
-    y_pred_youden = (y_proba[:, 1] >= youden_threshold).astype(int)
+def plot_optimal_confusion_matrix(y_true, y_proba, threshold_data, output_dir='plots'):
+    """Create confusion matrices using the stored optimal and Youden thresholds"""
+    # Generate predictions using the exact thresholds from the model
+    y_pred_optimal = (y_proba[:, 1] >= threshold_data['optimal']).astype(int)
+    y_pred_youden = (y_proba[:, 1] >= threshold_data['youden']).astype(int)
     
     # Compute confusion matrices
     cm_optimal = confusion_matrix(y_true, y_pred_optimal)
@@ -532,7 +631,7 @@ def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
                 square=True, cbar=False, ax=ax1,
                 annot_kws={"size": TITLE_FONT_SIZE})
     
-    ax1.set_title(f'Confusion matrix (Optimal threshold = {optimal_threshold:.3f})')
+    ax1.set_title(f'Confusion matrix (Optimal threshold = {threshold_data["optimal"]:.3f})')
     ax1.set_xlabel('Predicted outcome')
     ax1.set_ylabel('True outcome')
     ax1.xaxis.tick_top()
@@ -551,7 +650,7 @@ def plot_optimal_confusion_matrix(y_true, y_proba, output_dir='plots'):
                 square=True, cbar=False, ax=ax2,
                 annot_kws={"size": TITLE_FONT_SIZE})
     
-    ax2.set_title(f'Confusion matrix (Youden threshold = {youden_threshold:.3f})')
+    ax2.set_title(f'Confusion matrix (Youden threshold = {threshold_data["youden"]:.3f})')
     ax2.set_xlabel('Predicted outcome')
     ax2.set_ylabel('True outcome')
     ax2.xaxis.tick_top()
@@ -630,7 +729,8 @@ def main():
     if 'classifier' in model:
         plot_feature_importance(model['classifier'], feature_names, args.output)
     
-    plot_roc_curve(y_true, y_proba, args.output)
+    # Pass the model to plot_roc_curve to access stored thresholds
+    plot_roc_curve(y_true, y_proba, model, args.output)
     plot_residuals(true_mass_loss, pred_mass_loss, args.output)
     
     # Print information about the feature engineering used

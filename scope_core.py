@@ -59,8 +59,10 @@ The tool operates in three main modes:
 1. Training mode (--train):
 
    $ python scope_core.py --train --datafile ./SPH_results/summary.txt \
-         [--regressor_type random_forest|gradient_boosting] \
-         [--feature_engineering none|polynomial|physics|combined]
+         [--regressor_type random_forest|gradient_boosting]            \
+         [--feature_engineering none|polynomial|physics|combined]      \
+         [--prediction_thres {0p5,youden,optimal}]                     \
+         [--font FONT]
 
    Note that the summary.txt datafile is a requirement to train SCOPE. 
    This is the summary file from the 16,000 SPH simulations of
@@ -80,7 +82,6 @@ The tool operates in three main modes:
 
    $ python scope_core.py --help
 
-
 Feature engineering options
 --------------------------
 The --feature_engineering parameter controls how input features are transformed:
@@ -99,6 +100,29 @@ Example with physics features:
 
    $ python scope_core.py --train --datafile data.txt --feature_engineering physics
 
+Prediction threshold options
+-----------------------------
+The --prediction_thres parameter chooses between one of three possibilities:
+
+1. 0p5     - An artificial, hard-linked threshold, artificial
+             The 0.5 threshold assumes:
+
+             (a) Balanced classes: Equal numbers of 1-remnant and 2-remnant collisions.
+             (b) Equal costs: Misclassifying a 1-remnant as 2 (or vice versa) is equally bad.
+
+             This has a series of issues,
+
+             (a) Stellar collision outcomes are likely imbalanced (e.g., more 1-remnant events).
+             (b) The physical cost of misclassification may not be symmetric 
+                 (e.g., falsely predicting 2 remnants might be worse for follow-up observations).
+          
+2. youden  - Based on Youden J-statistics; Maximizes the vertical distance between ROC curve and the diagonal.
+
+             t_youden=argmax[ TPR(t)−FPR(t) ]
+
+3. optimal - Min. Euclidean Distance; The optimal threshold should minimize the expected "cost"
+
+             t_opt=argmin[ sqrt( (0−FPR(t))^2+(1−TPR(t))^2 ) ]
 
 Input parameters
 ---------------
@@ -108,7 +132,7 @@ For training:
 --feature_engineering: feature transformation method (see above)
 
 For prediction:
---m1, --m2: stellar masses in solar masses (M☉)
+--m1, --m2: stellar masses in solar masses (Msun)
 --b: impact parameter (0=head-on, 1=grazing)
 velocity: either --vrel_kms (km/s) or --vrel_vsun (solar escape velocity units)
 
@@ -155,9 +179,8 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingRegressor
 from sklearn.model_selection import train_test_split, GridSearchCV
-from sklearn.metrics import classification_report, confusion_matrix, accuracy_score
+from sklearn.metrics import classification_report, confusion_matrix, accuracy_score, roc_curve
 from sklearn.preprocessing import StandardScaler, PolynomialFeatures
-from sklearn.pipeline import Pipeline
 import argparse
 import sys
 import warnings
@@ -286,7 +309,6 @@ def fine_tune_hyperparameters(X, y, X_mass):
         json.dump(best_params, f, indent=4)
     
     print(f"\nBest hyperparameters saved to {HYPERPARAMS_FILE}")
-    
     return best_params
 
 def apply_feature_engineering(X, feature_engineering_type):
@@ -329,8 +351,6 @@ def apply_feature_engineering(X, feature_engineering_type):
         print(f"Applied physics-based feature engineering")
         print(f"Original features: 4")
         print(f"Transformed features: {X_df.shape[1]}")
-        print(f"New feature names: {X_df.columns.tolist()}")
-        
         return X_df.values, X_df.columns.tolist()
     
     elif feature_engineering_type == 'combined':
@@ -429,11 +449,19 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest', 
     
     reg_model.fit(X_train_scaled, mass_train)
 
-    # Evaluate classification
-    y_pred = clf_model.predict(X_test_scaled)
-    print(f"\nClassification accuracy: {accuracy_score(y_test, y_pred):.4f}")
+    # Calculate and store thresholds
+    y_proba = clf_model.predict_proba(X_train_scaled)[:, 1]
+    fpr, tpr, thresholds = roc_curve(y_train, y_proba)
+    threshold_data = {
+        '0p5': 0.5,
+        'youden': thresholds[np.argmax(tpr - fpr)],
+        'optimal': thresholds[np.argmin(np.sqrt(fpr**2 + (1-tpr)**2))]
+    }
+
+    y_pred = (y_proba >= threshold_data['optimal']).astype(int)
+    print(f"\nClassification accuracy: {accuracy_score(y_train, y_pred):.4f}")
     print("\nClassification report:")
-    print(classification_report(y_test, y_pred))
+    print(classification_report(y_train, y_pred))
 
     # Evaluate regression
     mass_pred = reg_model.predict(X_test_scaled)
@@ -455,33 +483,10 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest', 
     for i, idx in enumerate(indices):
         if i < len(feature_names):
             print(f"{i+1}. {feature_names[idx]}: {importances[idx]:.4f}")
-        else:
-            print(f"{i+1}. Feature {idx}: {importances[idx]:.4f}")
     
-    print("\nExplanation of feature importance:")
-    print("- Higher values indicate features that have more influence on the prediction")
-    print("- The model relies most heavily on the features listed first")
-    print("- Feature importance is calculated based on how much each feature reduces")
-    print("  impurity (or uncertainty) when making decisions in the random forest")
-    
-    # Print feature importance for regressor
-    print("\n" + "="*60)
-    print("FEATURE IMPORTANCE (REGRESSOR)")
-    print("="*60)
-    if regressor_type == 'random_forest':
-        reg_importances = reg_model.feature_importances_
-        reg_indices = np.argsort(reg_importances)[::-1]
-        
-        print("\nRanked features by importance for mass loss prediction:")
-        for i, idx in enumerate(reg_indices):
-            if i < len(feature_names):
-                print(f"{i+1}. {feature_names[idx]}: {reg_importances[idx]:.4f}")
-            else:
-                print(f"{i+1}. Feature {idx}: {reg_importances[idx]:.4f}")
-    else:
-        print("\nFeature importance not available for Gradient Boosting Regressor in this implementation")
-    
-    print("="*60)
+    print("\nThreshold values calculated:")
+    for name, value in threshold_data.items():
+        print(f"- {name}: {value:.4f}")
 
     # Store original feature names and transformation info for prediction
     model_dict = {
@@ -489,7 +494,8 @@ def train_and_evaluate(X, y, X_mass, font_size, regressor_type='random_forest', 
         'regressor': reg_model, 
         'scaler': scaler,
         'feature_engineering': feature_engineering,
-        'original_features': ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
+        'original_features': ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam'],
+        'thresholds': threshold_data
     }
     
     return model_dict
@@ -511,8 +517,7 @@ def load_model():
         print(f"Error loading model: {e}", file=sys.stderr)
         sys.exit(1)
 
-def predict_collision(model_dict, m1, m2, velocity, b, vel_units='kms'):
-    """Make and display prediction with mass loss"""
+def predict_collision(model_dict, m1, m2, velocity, b, vel_units='kms', threshold_method='optimal'):
     # Convert velocity
     vrel = velocity/VELOCITY_CONVERSION if vel_units == 'kms' else velocity
     input_data = np.array([[m1, m2, vrel, b]])
@@ -527,8 +532,9 @@ def predict_collision(model_dict, m1, m2, velocity, b, vel_units='kms'):
     input_data_scaled = model_dict['scaler'].transform(input_data_transformed)
 
     # Make predictions
-    remnant_pred = model_dict['classifier'].predict(input_data_scaled)[0]
     proba = model_dict['classifier'].predict_proba(input_data_scaled)[0]
+    threshold = model_dict['thresholds'].get(threshold_method, model_dict['thresholds']['optimal'])
+    remnant_pred = 1 if proba[1] >= threshold else 0
     mass_loss = model_dict['regressor'].predict(input_data_scaled)[0]
     
     # Ensure mass loss is within reasonable bounds
@@ -539,22 +545,23 @@ def predict_collision(model_dict, m1, m2, velocity, b, vel_units='kms'):
 
     # Determine output based on remnant count
     if remnant_pred == 0:  # 1 remnant
-        remnant_desc = f"1 remnant with mass {final_mass:.3f} M☉"
+        remnant_desc = f"1 remnant with mass {final_mass:.3f} Msun"
     else:  # 2 remnants
-        remnant_desc = f"2 remnants, each with mass ~{final_mass/2:.3f} M☉"
+        remnant_desc = f"2 remnants, each with mass ~{final_mass/2:.3f} Msun"
 
     # Print results
     print("\n" + "="*60)
     print("STELLAR COLLISION PREDICTION RESULTS")
     print("="*60)
-    print(f"\n{'Primary mass (m1):':<25} {m1:.3f} M☉")
-    print(f"{'Secondary mass (m2):':<25} {m2:.3f} M☉")
+    print(f"\n{'Primary mass (m1):':<25} {m1:.3f} Msun")
+    print(f"{'Secondary mass (m2):':<25} {m2:.3f} Msun")
     print(f"{'Relative velocity:':<25} {velocity:.1f} {'km/s' if vel_units=='kms' else '(V_escape_sun)'}")
     print(f"{'Impact parameter (b):':<25} {b:.3f}")
+    print(f"{'Threshold method:':<25} {threshold_method} ({threshold:.4f})")
     
     print("\nOUTCOME:")
     print(f"{'Remnants:':<25} {remnant_desc}")
-    print(f"{'Mass lost:':<25} {mass_loss*total_mass:.3f} M☉ ({mass_loss:.2%} of total)")
+    print(f"{'Mass lost:':<25} {mass_loss*total_mass:.3f} Msun ({mass_loss:.2%} of total)")
     print(f"{'Probability (1 remnant):':<25} {proba[0]:.2%}")
     print(f"{'Probability (2 remnants):':<25} {proba[1]:.2%}")
     print("="*60)
@@ -575,8 +582,8 @@ def main():
     parser.add_argument('--datafile', default='./SPH_results/summary.txt', help='Input data file (for training)')
 
     # Prediction parameters
-    parser.add_argument('--m1', type=float, help='Primary mass (M☉)')
-    parser.add_argument('--m2', type=float, help='Secondary mass (M☉)')
+    parser.add_argument('--m1', type=float, help='Primary mass (Msun)')
+    parser.add_argument('--m2', type=float, help='Secondary mass (Msun)')
     parser.add_argument('--b', type=float, help='Impact parameter')
 
     # Velocity options
@@ -594,13 +601,14 @@ def main():
                       default=None,
                       help='Type of feature engineering to apply to input features')
 
+    parser.add_argument('--prediction_thres', choices=['0p5', 'youden', 'optimal'],
+                      default='optimal',
+                      help='Classification threshold method: 0p5=default 0.5, youden=TPR-FPR, optimal=distance to (0,1)')
+
     # Display
     parser.add_argument('--font', type=int, default=11, help='Base font size')
 
     args = parser.parse_args()
-
-    # Configure style
-    #configure_style(args.font)
 
     if args.fine_tune:
         print("Fine-tuning hyperparameters...")
@@ -648,7 +656,7 @@ def main():
             feature_engineering = None
             
         model_dict = train_and_evaluate(X, y, X_mass, args.font, args.regressor_type, 
-                                        feature_engineering=feature_engineering)
+                                      feature_engineering=feature_engineering)
         save_model(model_dict)
         print(f"\nModel saved to {MODEL_FILE}")
     elif args.predict:
@@ -670,7 +678,7 @@ def main():
 
         print("Making prediction...")
         model_dict = load_model()
-        predict_collision(model_dict, args.m1, args.m2, velocity, args.b, units)
+        predict_collision(model_dict, args.m1, args.m2, velocity, args.b, units, args.prediction_thres)
 
 if __name__ == '__main__':
     warnings.filterwarnings("ignore")
