@@ -9,20 +9,17 @@ SCOPE is a machine learning framework for predicting outcomes of stellar collisi
 
 The toolkit consists of three specialized components:
 
-| Component | Purpose | Key Features |
-|-----------|---------|--------------|
-| `scope_core.py` | Core ML pipeline | Training/prediction, model serialization, feature engineering |
-| `scope_eval.py` | Model evaluation | Diagnostic plots, performance metrics, threshold analysis |
-| `scope_test_pred.py` | Case testing | Extreme/regular case validation |
-
-## Features
-
-### Enhanced evaluation capabilities
-- **Advanced feature engineering support**:
+- Predicts remnant count (1 or 2 stars) with probability estimates
+- Estimates mass loss during collision
+- Supports multiple feature engineering approaches
+- Includes hyperparameter tuning capability
+- Handles both training and prediction modes
+- Provides detailed evaluation metrics
+- Advanced feature engineering support:
   - Physics-based features (total mass, mass ratio, energies)
   - Polynomial feature expansion
   - Combined physics+polynomial features
-- **Comprehensive model diagnostics**:
+- Comprehensive model diagnostics:
   - ROC curves with optimal threshold analysis
   - Youden's J statistic threshold evaluation
   - Residual analysis plots
@@ -50,26 +47,53 @@ Requirements:
 
 ### 1. Core functionality (`scope_core.py`)
 
-**Train a new model:**
-```bash
-python scope_core.py --train --datafile ./data/summary.txt   \
-    [--feature_engineering none|physics|polynomial|combined] \
-    [--regressor_type random_forest|gradient_boosting]       \
-    [--prediction_thres {0p5,youden,optimal}]                \
-    [--font FONT]
-```
+The tool operates in three main modes:
 
+1. **Training mode** (`--train`):
+```bash
+python scope_core.py --train --datafile ./SPH_results/summary.txt \
+     [--regressor_type random_forest|gradient_boosting] \
+     [--feature_engineering none|polynomial|physics|combined] \
+     [--prediction_thres {0p5,youden,optimal}]
+```
    Note that the `summary.txt` datafile is a requirement to train SCOPE. 
    This is the summary file from the 16,000 SPH simulations of
    https://ui.adsabs.harvard.edu/abs/2005MNRAS.358.1133F/abstract
 
-
-**Make predictions:**
+2. **Prediction mode** (`--predict`):
 ```bash
-python scope_core.py --predict --m1 1.5 --m2 2.0 --vrel_kms 500 --b 0.3
+python scope_core.py --predict --m1 1.5 --m2 2.0 \
+    (--vrel_kms 500 | --vrel_vsun 1.145) --b 0.3
 ```
 
-### 2. Model evaluation (`scope_eval.py`)
+3. **Hyperparameter tuning** (`--fine-tune`):
+```bash
+python scope_core.py --fine-tune --datafile ./SPH_results/summary.txt
+```
+
+### Feature engineering options
+
+The `--feature_engineering` parameter controls how input features are transformed:
+
+1. `none` (default): Basic features (m1, m2, vrel, b)
+2. `polynomial`: Adds quadratic terms and interactions
+3. `physics`: Adds physically motivated features:
+   - Total mass (m1 + m2)
+   - Mass ratio (min(m1,m2)/max(m1,m2))
+   - Kinetic energy (m1×m2×v²)
+   - Angular momentum (b×m1×m2×v)
+   - Binding energy (m1×m2/(m1+m2))
+4. `combined`: Applies both physics and polynomial transformations
+
+### Prediction Threshold Options
+
+The `--prediction_thres` parameter chooses between:
+
+1. `0p5`: Default 0.5 threshold (assumes balanced classes)
+2. `youden`: Maximizes TPR-FPR (Youden's J statistic)
+3. `optimal`: Minimizes distance to perfect classification
+
+## Model Evaluation
 
 Generate comprehensive evaluation plots:
 ```bash
@@ -87,39 +111,22 @@ python scope_eval.py --data ./data/summary.txt \
 - `residuals_plot.pdf` - Regression error analysis
 - `feature_importance.pdf` - Top influential parameters
 
-### 3. Case testing (`scope_test_pred.py`)
+## Data Requirements
 
-Test specific scenarios:
-```bash
-python scope_test_pred.py --case extreme --model stellar_collision_model.pkl
-```
-
-**Available test modes:**
-- `--case extreme`: High-velocity/low-impact cases
-- `--case normal`: Typical collision scenarios
-- `--custom`: Specify custom parameters
-
-## Data format
-
-Input data should contain these columns:
+Training data should contain these columns:
 ```
 Coll_id, Mini1, Mini2, Vrel_inf, ImpParam, Mfin1, Mfin2, Nstar, dM, dE, dL, dTheta
 ```
 
-## Methodology
+Note: Vrel_inf should be in units of 436.5 km/s (solar escape velocity)
 
-### Machine Learning Approach
-- **Classifier**: Random Forest (300 trees) for remnant prediction
-- **Regressor**: Gradient Boosting (500 trees) for mass loss
-- **Feature Engineering**:
-  - Base features: Initial masses (m₁, m₂), relative velocity (v∞), impact parameter (b)
-  - Physics features: Total mass, mass ratio, kinetic/binding energies
-  - Polynomial features: Quadratic terms and interactions
+## Implementation Notes
 
-### Physical units
-- Masses: Solar masses (Msun)
-- Velocities: km/s or v_esc(Sun) units (436.5 km/s)
-- Impact parameter: Normalized [0-1]
+- Uses random forest classifier with 300 trees (default)
+- Regression options: random forest (300 trees) or gradient boosting (500 trees)
+- Implements gini impurity for node splitting
+- Automatically converts velocity units
+- Produces detailed evaluation metrics
 
 ## Examples
 
@@ -140,7 +147,7 @@ Generating evaluation plots...
 Plots saved to results/ directory
 ```
 
-## License
+## Citation
 
 If you use this software for your research, please cite:
 
@@ -180,6 +187,7 @@ archivePrefix = {arXiv},
 ```
 3.
 
+## License
 Author: Pau Amaro Seoane, amaro@riseup.net
 
 License: ISC license
