@@ -41,7 +41,7 @@ Requirements:
 - Python 3.8+
 - numpy, pandas, scikit-learn>=1.0
 - matplotlib, seaborn
-- LaTeX (for publication-quality plots)
+- LaTeX
 
 ## Usage
 
