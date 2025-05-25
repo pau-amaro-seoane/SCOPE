@@ -29,19 +29,69 @@ The toolkit consists of three specialized components:
 
 ## Installation
 
+## Installation
+
+SCOPE supports Python 3.8 through 3.12. Choose one of these methods:
+
+### Method 1: Automated Setup (Recommended)
 ```bash
+# Clone repository
 git clone https://github.com/pau-amaro-seoane/SCOPE.git
 cd SCOPE
-python -m venv .venv
+
+# Run installation script (handles all Python versions)
+chmod +x setup_env.sh
+./setup_env.sh
+```
+
+### Method 2: Manual Installation
+For custom environments or advanced users:
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
+
+# Core packages (version-aware)
+if python3 -c "import sys; print(sys.version_info.minor >= 12)"; then
+    pip install --pre numpy scikit-learn matplotlib
+else
+    pip install numpy scikit-learn matplotlib
+fi
+
+# Remaining dependencies
 pip install -r requirements.txt
 ```
 
-Requirements:
-- Python 3.8+
-- numpy, pandas, scikit-learn>=1.0
-- matplotlib, seaborn
-- LaTeX (for publication-quality plots)
+### Python Version Notes
+| Version | Requirements |
+|---------|--------------|
+| 3.8-3.11 | Standard packages |
+| 3.12 | Requires `--pre` flag for NumPy/SciKit-Learn |
+
+### Troubleshooting
+**Issue**: `externally-managed-environment` error  
+**Fix**: Always use a virtual environment:
+```bash
+deactivate  # Exit any existing environment
+rm -rf .venv
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+**Issue**: Missing `mpl_toolkits`  
+**Resolution**: This comes automatically with matplotlib - no separate installation needed.
+
+### Development Installation
+For contributors or custom modifications:
+```bash
+pip install -e .  # Editable install
+pip install -r dev_requirements.txt  # Testing/linting tools
+```
+
+### Verification
+Confirm successful installation with:
+```bash
+python -c "import numpy, sklearn, matplotlib; print(f'Versions: numpy={numpy.__version__}, sklearn={sklearn.__version__}, matplotlib={matplotlib.__version__}')"
+```
 
 ## Usage
 

@@ -456,75 +456,6 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
             else:
                 formatted_labels.append(f"\\texttt{{{feature}}}")
 
-#def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
-#    """Create ROC curve plot with threshold markers using stored model thresholds"""
-#    fpr, tpr, thresholds = roc_curve(y_true, y_proba[:, 1])
-#    roc_auc = auc(fpr, tpr)
-#    
-#    fig, ax = plt.subplots(figsize=(6, 5))
-#    
-#    # Get stored threshold values from the model
-#    if 'thresholds' in model:
-#        threshold_data = model['thresholds']
-#    else:
-#        # Fallback to calculating thresholds if not stored in model
-#        threshold_data = {
-#            '0p5': 0.5,
-#            'optimal': thresholds[np.argmin(np.sqrt((0 - fpr)**2 + (1 - tpr)**2))],
-#            'youden': thresholds[np.argmax(tpr - fpr)]
-#        }
-#    
-#    # Find indices for each threshold method
-#    threshold_05_idx = np.argmin(np.abs(thresholds - threshold_data['0p5']))
-#    optimal_idx = np.argmin(np.abs(thresholds - threshold_data['optimal']))
-#    youden_idx = np.argmin(np.abs(thresholds - threshold_data['youden']))
-#    
-#    # Get the actual FPR/TPR values at these thresholds
-#    threshold_05_fpr = fpr[threshold_05_idx]
-#    threshold_05_tpr = tpr[threshold_05_idx]
-#    optimal_fpr = fpr[optimal_idx]
-#    optimal_tpr = tpr[optimal_idx]
-#    youden_fpr = fpr[youden_idx]
-#    youden_tpr = tpr[youden_idx]
-#    
-#    # Plot ROC curve
-#    ax.plot(fpr, tpr, color='steelblue', linewidth=2.5, 
-#            label=f'ROC curve (AUC = {roc_auc:.3f})')
-#    
-#    # Plot diagonal reference line
-#    ax.plot([0, 1], [0, 1], 'k--', linewidth=1.2, alpha=0.7,
-#            label='Random classifier')
-#    
-#    # Plot threshold points using the exact values from the model
-#    ax.scatter(threshold_05_fpr, threshold_05_tpr, s=100, 
-#              color='crimson', edgecolor='black', linewidth=0.8, zorder=5,
-#              label=f'Threshold = 0.5 ({threshold_05_fpr:.2f}, {threshold_05_tpr:.2f})')
-#    
-#    ax.scatter(optimal_fpr, optimal_tpr, s=100, 
-#              color='forestgreen', edgecolor='black', linewidth=0.8, zorder=5,
-#              label=f'Optimal threshold = {threshold_data["optimal"]:.2f} (FPR = {optimal_fpr:.2f}, TPR = {optimal_tpr:.2f})')
-#    
-#    ax.scatter(youden_fpr, youden_tpr, s=100, 
-#              color='darkorange', edgecolor='black', linewidth=0.8, zorder=5,
-#              label=f'Max TPR-FPR threshold = {threshold_data["youden"]:.2f} (FPR = {youden_fpr:.2f}, TPR = {youden_tpr:.2f})')
-#    
-#    # Style improvements
-#    ax.set_xlabel('False positive rate')
-#    ax.set_ylabel('True positive rate')
-#    ax.set_title('Receiver Operating Characteristic (ROC)')
-#    ax.set_xlim(-0.02, 1.02)
-#    ax.set_ylim(-0.02, 1.02)
-#    ax.legend(loc='lower right', frameon=True, framealpha=0.9)
-#    
-#    # Add grid for better readability
-#    ax.grid(True, linestyle='--', alpha=0.3)
-#    
-#    plt.tight_layout()
-#    plt.savefig(f'{output_dir}/roc_curve.pdf', bbox_inches='tight')
-#    plt.close()
-#
-#    # Generate confusion matrices using the exact thresholds from the model
-#    plot_optimal_confusion_matrix(y_true, y_proba, threshold_data, output_dir)
 
 def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
     """Create ROC curve plot with threshold markers using stored model thresholds"""
@@ -582,21 +513,21 @@ def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
               markerfacecolor='black', markersize=10)
     ]
 
-    # Add threshold markers to legend
-    for name in ['0p5', 'optimal', 'youden']:
-        fp, tp, thresh = threshold_points[name]
-        legend_elements.append(
-            Line2D([0], [0], marker='o', color='w',
-                  label=f'{name}: {thresh:.3f}',
-                  markerfacecolor=colors[name], markersize=10)
-        )
-
-    # Create legend with two columns to save space
-    leg = ax.legend(handles=legend_elements, loc='lower right',
-                   frameon=True, framealpha=0.9, ncol=2)
-
-    # Adjust layout to prevent legend cutoff
-    plt.tight_layout(rect=[0, 0, 1, 0.95])
+##    # Add threshold markers to legend
+##    for name in ['0p5', 'optimal', 'youden']:
+##        fp, tp, thresh = threshold_points[name]
+##        legend_elements.append(
+##            Line2D([0], [0], marker='o', color='w',
+##                  label=f'{name}: {thresh:.3f}',
+##                  markerfacecolor=colors[name], markersize=10)
+##        )
+##
+##    # Create legend with two columns to save space
+##    leg = ax.legend(handles=legend_elements, loc='lower right',
+##                   frameon=True, framealpha=0.9, ncol=2)
+##
+##    # Adjust layout to prevent legend cutoff
+##    plt.tight_layout(rect=[0, 0, 1, 0.95])
 
     # Style improvements
     ax.set_xlabel('False positive rate')
