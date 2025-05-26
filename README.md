@@ -196,110 +196,8 @@ Threshold values calculated:
 Model saved to stellar_collision_model.pkl
 ```
 
-Now you have already trained the algorithm, you have generated the pickle file `You first need to train the model to obtain the pickle file, like:
-
-```bash
-$ python scope_core.py --train --datafile ./SPH_results/summary.txt --feature_engineering combined
-```
-
-I suggest combined because it is slightly better. This will output the following:
-
-```bash
-Training model...
-Applied physics-based feature engineering
-Original features: 4
-Transformed features: 9
-Applied combined feature engineering (physics + polynomial)
-Original features: 4
-Physics features: 9
-Transformed features: 54
-
-Classification accuracy: 1.0000
-
-Classification report:
-              precision    recall  f1-score   support
-
-           0       1.00      1.00      1.00      5182
-           1       1.00      1.00      1.00      6344
-
-    accuracy                           1.00     11526
-   macro avg       1.00      1.00      1.00     11526
-weighted avg       1.00      1.00      1.00     11526
-
-
-Mass loss prediction R^2: 0.9776
-Using regressor type: random_forest
-Mass loss prediction RMSE: 0.0386
-
-============================================================
-FEATURE IMPORTANCE (CLASSIFIER)
-============================================================
-
-Ranked features by importance:
-1. Vrel_inf ImpParam: 0.1603
-2. ImpParam^2: 0.0651
-3. ImpParam: 0.0626
-4. ImpParam kinetic_energy: 0.0455
-5. mass_ratio angular_momentum: 0.0382
-6. Vrel_inf: 0.0346
-7. Vrel_inf angular_momentum: 0.0342
-8. ImpParam mass_ratio: 0.0313
-9. Vrel_inf^2: 0.0310
-10. ImpParam angular_momentum: 0.0272
-11. angular_momentum: 0.0262
-12. Vrel_inf mass_ratio: 0.0241
-13. Mini1 ImpParam: 0.0229
-14. ImpParam binding_energy: 0.0206
-15. ImpParam total_mass: 0.0190
-16. total_mass^2: 0.0180
-17. Vrel_inf kinetic_energy: 0.0173
-18. total_mass: 0.0173
-19. Mini2 ImpParam: 0.0173
-20. Mini2 total_mass: 0.0171
-21. angular_momentum binding_energy: 0.0152
-22. Mini2 binding_energy: 0.0144
-23. Mini1 angular_momentum: 0.0134
-24. Vrel_inf total_mass: 0.0132
-25. Mini1 Mini2: 0.0132
-26. total_mass angular_momentum: 0.0128
-27. kinetic_energy: 0.0122
-28. total_mass binding_energy: 0.0119
-29. Vrel_inf binding_energy: 0.0114
-30. mass_ratio kinetic_energy: 0.0112
-31. Mini2 Vrel_inf: 0.0111
-32. Mini1 total_mass: 0.0106
-33. Mini2 angular_momentum: 0.0105
-34. Mini2: 0.0101
-35. Mini1 Vrel_inf: 0.0100
-36. Mini2^2: 0.0091
-37. Mini2 kinetic_energy: 0.0084
-38. binding_energy: 0.0076
-39. total_mass kinetic_energy: 0.0076
-40. binding_energy^2: 0.0070
-41. Mini1 binding_energy: 0.0060
-42. Mini1 kinetic_energy: 0.0055
-43. kinetic_energy binding_energy: 0.0052
-44. kinetic_energy^2: 0.0042
-45. total_mass mass_ratio: 0.0033
-46. mass_ratio binding_energy: 0.0032
-47. Mini1 mass_ratio: 0.0031
-48. angular_momentum^2: 0.0030
-49. mass_ratio^2: 0.0029
-50. mass_ratio: 0.0026
-51. Mini2 mass_ratio: 0.0026
-52. Mini1: 0.0025
-53. Mini1^2: 0.0024
-54. kinetic_energy angular_momentum: 0.0023
-
-Threshold values calculated:
-- 0p5: 0.5000
-- youden: 0.6133
-- optimal: 0.6133
-
-Model saved to stellar_collision_model.pkl
-``` 
-
-Now you have already trained the algorithm, you have generated the pickle file stellar_collision_model.pkl
+Now you have already trained the algorithm, you have generated the pickle file stellar_collision_model.pkl. 
+You can start making predictions, like e.g.
 
 ```bash
 python scope_core.py --predict --m1 1.5 --m2 2.0 (--vrel_kms 500 | --vrel_vsun 1.145) --b 0.3
@@ -340,7 +238,7 @@ Probability (2 remnants): 1.00%
 ============================================================
 ```  
 
-## Usage
+## Usage (Extended)
 
 ### 1. Core functionality (`scope_core.py`)
 
