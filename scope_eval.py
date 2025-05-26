@@ -344,7 +344,7 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
     """Plot feature importance with LaTeX math symbols"""
     importance = model.feature_importances_
     indices = np.argsort(importance)
-    
+
     # Map feature names to LaTeX symbols
     latex_labels = {
         'Mini1': r'm_1',
@@ -357,104 +357,61 @@ def plot_feature_importance(model, feature_names, output_dir='plots'):
         'angular_momentum': r'L',
         'binding_energy': r'E_{\rm bind}'
     }
-    
+
     # Original features to highlight
     original_features = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
-    
+
     formatted_labels = []
-    is_original = []
-    
+    colors = []
+
     for i in indices:
-        if i < len(feature_names):
-            feature = feature_names[i]
-            original = feature in original_features
-            is_original.append(original)
-            
-            if feature in latex_labels:
-                formatted_labels.append(f"${latex_labels[feature]}$")
-            
-            # Handle polynomial terms like "b^2" or "b 2"
-            elif ' ' in feature:  
+        feature = feature_names[i]
+        if feature in latex_labels:
+            formatted_labels.append(f"${latex_labels[feature]}$")
+        else:
+            # Handle polynomial and interaction terms
+            if ' ' in feature:
                 parts = feature.split()
                 if len(parts) == 2:
-                    # Handle squared terms
                     if parts[1] == '^2' or parts[1] == '2':
                         base = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
                         formatted_labels.append(f"${base}^{{2}}$")
-                    
-                    # Handle interaction terms
                     else:
                         part1 = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
                         part2 = latex_labels.get(parts[1], f"\\mathrm{{{parts[1]}}}")
                         formatted_labels.append(f"${part1} \\cdot {part2}$")
-                
                 else:
                     formatted_labels.append(f"\\texttt{{{feature}}}")
-            
-            # Handle caret-style exponents
             elif '^' in feature:
                 base, exp = feature.split('^')
                 base_label = latex_labels.get(base, f"\\mathrm{{{base}}}")
                 formatted_labels.append(f"${base_label}^{{{exp}}}$")
-            
             else:
                 formatted_labels.append(f"\\texttt{{{feature}}}")
-    indices = np.argsort(importance)
-    
-    # Map feature names to LaTeX symbols
-    latex_labels = {
-        'Mini1': r'm_1',
-        'Mini2': r'm_2',
-        'Vrel_inf': r'v_\infty',
-        'ImpParam': r'b',
-        'total_mass': r'M_{\rm tot}',
-        'mass_ratio': r'q',
-        'kinetic_energy': r'E_{\rm kin}',
-        'angular_momentum': r'L',
-        'binding_energy': r'E_{\rm bind}'
-    }
-    
-    # Original features to highlight
-    original_features = ['Mini1', 'Mini2', 'Vrel_inf', 'ImpParam']
-    
-    formatted_labels = []
-    is_original = []
-    
-    for i in indices:
-        if i < len(feature_names):
-            feature = feature_names[i]
-            original = feature in original_features
-            is_original.append(original)
-            
-            if feature in latex_labels:
-                formatted_labels.append(f"${latex_labels[feature]}$")
-            
-            # Handle polynomial terms like "b^2" or "b 2"
-            elif ' ' in feature:  
-                parts = feature.split()
-                if len(parts) == 2:
-                    # Handle squared terms
-                    if parts[1] == '^2' or parts[1] == '2':
-                        base = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
-                        formatted_labels.append(f"${base}^{{2}}$")
-                    
-                    # Handle interaction terms
-                    else:
-                        part1 = latex_labels.get(parts[0], f"\\mathrm{{{parts[0]}}}")
-                        part2 = latex_labels.get(parts[1], f"\\mathrm{{{parts[1]}}}")
-                        formatted_labels.append(f"${part1} \\cdot {part2}$")
-                
-                else:
-                    formatted_labels.append(f"\\texttt{{{feature}}}")
-            
-            # Handle caret-style exponents
-            elif '^' in feature:
-                base, exp = feature.split('^')
-                base_label = latex_labels.get(base, f"\\mathrm{{{base}}}")
-                formatted_labels.append(f"${base_label}^{{{exp}}}$")
-            
-            else:
-                formatted_labels.append(f"\\texttt{{{feature}}}")
+
+        # Set color based on whether it's an original feature
+        colors.append('steelblue' if feature in original_features else 'lightblue')
+
+    # Create the plot
+    fig, ax = plt.subplots(figsize=(10, 0.5 * len(feature_names)))
+
+    # Horizontal bar plot
+    ax.barh(range(len(indices)),
+            importance[indices],
+            color=colors,
+            edgecolor='black',
+            linewidth=0.5)
+
+    # Customize the plot
+    ax.set_yticks(range(len(indices)))
+    ax.set_yticklabels([formatted_labels[i] for i in range(len(indices))])
+    ax.set_xlabel('Feature importance')
+    ax.set_title('Feature importance analysis')
+    ax.grid(True, linestyle='--', alpha=0.3)
+
+    plt.tight_layout()
+    plt.savefig(f'{output_dir}/feature_importance.pdf', bbox_inches='tight')
+    plt.close()
 
 
 def plot_roc_curve(y_true, y_proba, model, output_dir='plots'):
