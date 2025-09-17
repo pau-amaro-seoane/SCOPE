@@ -398,7 +398,6 @@ archivePrefix = {arXiv},
   year={2011}
 }
 ```
-3.
 
 ## License
 Author: Pau Amaro Seoane, amaro@riseup.net
