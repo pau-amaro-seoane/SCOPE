@@ -238,7 +238,7 @@ Probability (2 remnants): 1.00%
 ============================================================
 ```  
 
-## Usage (Extended)
+## Usage
 
 ### 1. Core functionality (`scope_core.py`)
 
@@ -346,7 +346,25 @@ Plots saved to results/ directory
 
 If you use this software for your research, please cite:
 
-1. Freitag, Marc ; Benz, Willy: "A comprehensive set of simulations of high-velocity collisions between main-sequence stars", MNRAS Volume 358, Issue 4, pp. 1133-1158, 2005
+1. Amaro Seoane, Pau: "Predicting stellar collision outcomes of main sequence stars"
+```
+@ARTICLE{2025arXiv250912352A,
+       author = {{Amaro Seoane}, Pau},
+        title = "{Predicting stellar collision outcomes of main sequence stars}",
+      journal = {arXiv e-prints},
+     keywords = {Astrophysics of Galaxies, Cosmology and Nongalactic Astrophysics},
+         year = 2025,
+        month = sep,
+          eid = {arXiv:2509.12352},
+        pages = {arXiv:2509.12352},
+archivePrefix = {arXiv},
+       eprint = {2509.12352},
+ primaryClass = {astro-ph.GA},
+       adsurl = {https://ui.adsabs.harvard.edu/abs/2025arXiv250912352A},
+      adsnote = {Provided by the SAO/NASA Astrophysics Data System}
+}
+```
+2. Freitag, Marc ; Benz, Willy: "A comprehensive set of simulations of high-velocity collisions between main-sequence stars", MNRAS Volume 358, Issue 4, pp. 1133-1158, 2005
 ```
 @ARTICLE{2005MNRAS.358.1133F,
        author = {{Freitag}, Marc and {Benz}, Willy},
@@ -366,7 +384,7 @@ archivePrefix = {arXiv},
       adsnote = {Provided by the SAO/NASA Astrophysics Data System}
 }
 ```
-2. Pedregosa et al.: "Scikit-learn: Machine Learning in Python", JMLR 12, pp. 2825-2830, 2011
+3. Pedregosa et al.: "Scikit-learn: Machine Learning in Python", JMLR 12, pp. 2825-2830, 2011
 ```
 @article{scikit-learn,
   title={Scikit-learn: Machine Learning in {P}ython},
